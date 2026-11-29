@@ -214,5 +214,44 @@ class AuthControllerTest {
         verifyNoInteractions(refreshTokenService);
 
     }
+    @Test
+    void shouldLogoutSuccessfully() throws Exception {
+
+        when(jwtService.isRefreshToken("valid-refresh-token"))
+        .thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""
+        {
+            "refreshToken": "valid-refresh-token"
+        }
+        """))
+                .andExpect(status().isNoContent());
+
+        verify(jwtService).isRefreshToken("valid-refresh-token");
+        verify(refreshTokenService).revokeRefreshToken("valid-refresh-token");
+    }
+
+    @Test
+    void shouldRejectInvalidTokenDuringLogout() throws Exception {
+
+        when(jwtService.isRefreshToken("Invalid-access-token"))
+        .thenReturn(false);
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""
+        {
+            "refreshToken": "invalid-access-token"
+        }
+        """))
+                .andExpect(status().isUnauthorized());
+
+        verify(jwtService).isRefreshToken("invalid-access-token");
+
+        verifyNoInteractions(refreshTokenService);
+    }
+
     
 }

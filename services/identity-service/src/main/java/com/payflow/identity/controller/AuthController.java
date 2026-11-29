@@ -102,6 +102,22 @@ public class AuthController {
         );
         return ResponseEntity.ok(response);
         }
+        @PostMapping("/logout")
+        public ResponseEntity<Void> logout(
+                @Valid @RequestBody RefreshTokenRequest request){
+       String token = request.getRefreshToken();
+
+       if(!jwtService.isRefreshToken(token)){
+           throw new ResponseStatusException(
+                   HttpStatus.UNAUTHORIZED,
+                   "Invalid refresh token"
+           );
+       }
+       refreshTokenService.revokeRefreshToken(token);
+
+       return ResponseEntity.noContent().build();
+
+        }
 
         @GetMapping ("/profile")
         public ResponseEntity<String> getProfile() {
