@@ -154,5 +154,65 @@ class AuthControllerTest {
          );
          verifyNoInteractions(jwtService);
     }
+
+    @Test
+    void shouldRefreshAccessTokenSuccessfully() throws Exception {
+
+        User user = new User(
+                "Azfar",
+                "azfar@example.com",
+                "encodedPassword"
+        );
+        user.setId(1L);
+
+        RefreshToken refreshToken = mock(RefreshToken.class);
+
+        when(jwtService.isRefreshToken("valid-refresh-token"))
+                .thenReturn(true);
+
+        when(refreshTokenService.validateRefreshToken("valid-refresh-token"))
+                .thenReturn(refreshToken);
+
+        when(refreshToken.getUser()).thenReturn(user);
+
+        when(jwtService.geneerateToken(1L,"azfar@example.com"))
+                .thenReturn("new-access-token");
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""
+                {
+                    "refreshToken": "valid-refresh-token"
+                }
+        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-access-token"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"));
+
+
+        verify(refreshTokenService).validateRefreshToken("valid-refresh-token");
+        verify(jwtService).geneerateToken(1L,"azfar@example.com");
+    }
+
+    @Test
+    void shouldRejectAccessTokenAsRefreshToken() throws Exception {
+
+        when(jwtService.isRefreshToken("valid-access-token"))
+        .thenReturn(false);
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""
+        {
+            "refreshToken": "valid-access-token"
+        }
+        """))
+                .andExpect(status().isUnauthorized());
+
+        verify(jwtService).isRefreshToken("valid-access-token");
+
+        verifyNoInteractions(refreshTokenService);
+
+    }
     
 }

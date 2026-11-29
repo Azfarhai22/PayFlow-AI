@@ -1,9 +1,7 @@
 package com.payflow.identity.controller;
 
-import com.payflow.identity.dto.LoginRequest;
-import com.payflow.identity.dto.LoginResponse;
-import com.payflow.identity.dto.RegisterRequest;
-import com.payflow.identity.dto.RegisterResponse;
+import com.payflow.identity.dto.*;
+import com.payflow.identity.entity.RefreshToken;
 import com.payflow.identity.entity.User;
 import com.payflow.identity.security.JwtService;
 import com.payflow.identity.service.RefreshTokenService;
@@ -12,6 +10,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController 
 @RequestMapping ("/api/v1/auth")
@@ -74,6 +73,36 @@ public class AuthController {
 
             return ResponseEntity.ok(response);
         }
+        @PostMapping("/refresh")
+        public ResponseEntity<RefreshTokenResponse> refreshAccessToken(
+            @Valid @RequestBody RefreshTokenRequest request) {
+
+        String token = request.getRefreshToken();
+
+        if(!jwtService.isRefreshToken(token)){
+            throw new ResponseStatusException
+                    (HttpStatus.UNAUTHORIZED,
+                            "Invalid refresh token"
+                    );
+        }
+
+            RefreshToken refreshToken =
+                    refreshTokenService.validateRefreshToken(token);
+
+        User user = refreshToken.getUser();
+
+        String newAccessToken = jwtService.geneerateToken(
+                user.getId(),
+                user.getEmail()
+        );
+
+        RefreshTokenResponse response = new RefreshTokenResponse(
+                newAccessToken,
+                "Bearer"
+        );
+        return ResponseEntity.ok(response);
+        }
+
         @GetMapping ("/profile")
         public ResponseEntity<String> getProfile() {
             // Implementation for fetching user profile
