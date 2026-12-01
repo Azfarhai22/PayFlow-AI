@@ -1,0 +1,86 @@
+
+import {
+  Menu,
+  Bell,
+  ChevronDown,
+  Search,
+  CircleHelp,
+} from 'lucide-react'
+
+interface TopbarProps {
+  title: string
+  onMenuClick?: () => void
+}
+
+function Topbar({ title, onMenuClick }: TopbarProps) {
+  return (
+    <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-[#1D2A4D] bg-[#060913]/90 px-5 backdrop-blur-xl sm:px-8">
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-label="Open navigation"
+          className="rounded-xl border border-[#293454] bg-[#101A33] p-2.5 text-slate-300 hover:text-white lg:hidden"
+        >
+          <Menu size={20} />
+        </button>
+
+        <div>
+          <h1 className="text-lg font-bold text-white sm:text-xl">
+            {title}
+          </h1>
+          <p className="hidden text-xs text-slate-500 sm:block">
+            Welcome to your financial workspace
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <div className="hidden items-center gap-2 rounded-xl border border-[#1D2A4D] bg-[#101A33] px-3 py-2 text-xs text-slate-400 md:flex">
+          <Search size={15} />
+          <span>Search</span>
+          <kbd className="ml-3 rounded border border-[#293454] px-1.5 py-0.5 text-[10px]">
+            Ctrl K
+          </kbd>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Help"
+          className="hidden rounded-xl p-2.5 text-slate-400 transition hover:bg-[#101A33] hover:text-white sm:block"
+        >
+          <CircleHelp size={19} />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Notifications"
+          className="relative rounded-xl border border-[#293454] bg-[#101A33] p-2.5 text-slate-300 transition hover:text-white"
+        >
+          <Bell size={19} />
+          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-violet-400 ring-2 ring-[#101A33]" />
+        </button>
+
+        <div className="h-8 w-px bg-[#293454]" />
+
+        <button
+          type="button"
+          className="flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-[#101A33]"
+        >
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 text-sm font-bold text-white">
+            A
+          </div>
+
+          <div className="hidden text-left sm:block">
+            <p className="text-xs font-semibold text-white">Azfar</p>
+            <p className="text-[10px] text-slate-500">Demo Account</p>
+          </div>
+
+          <ChevronDown size={15} className="hidden text-slate-500 sm:block" />
+        </button>
+      </div>
+    </header>
+  )
+}
+
+export default Topbar
