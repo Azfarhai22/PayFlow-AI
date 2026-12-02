@@ -67,6 +67,23 @@ public class WalletController {
         return mapToResponse(wallet);
     }
 
+    @PostMapping("/{userId}/debit")
+    public WalletResponse debitWallet(
+            @AuthenticationPrincipal Long authenticatedUserId,
+            @PathVariable Long userId,
+            @RequestParam
+            @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
+            @Digits(integer = 17, fraction = 2,
+            message = "Amount can have maximum 2 decimal places")
+            BigDecimal amount){
+
+        validateOwnership(authenticatedUserId, userId);
+
+        Wallet wallet = walletService.debitWallet(userId, amount);
+
+        return mapToResponse(wallet);
+    }
+
     private void validateOwnership(Long authenticatedUserId, Long requestedUserId) {
 
         if (authenticatedUserId == null ||

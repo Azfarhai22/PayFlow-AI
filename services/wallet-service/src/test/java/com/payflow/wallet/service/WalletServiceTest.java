@@ -1,7 +1,9 @@
 package com.payflow.wallet.service;
 
+import com.payflow.wallet.entity.TransactionType;
 import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.repository.WalletRepository;
+import com.payflow.wallet.repository.WalletTransactionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -20,6 +22,10 @@ import static org.mockito.Mockito.*;
 
     @Mock
     private WalletRepository walletRepository;
+
+    @Mock
+    private WalletTransactionRepository walletTransactionRepository;
+
 
     @InjectMocks
     private WalletService walletService;
@@ -161,6 +167,15 @@ import static org.mockito.Mockito.*;
 
         verify(walletRepository).findByUserIdForUpdate(userId);
         verify(walletRepository).save(wallet);
+        verify(walletTransactionRepository).save(
+                argThat(transaction ->
+                        transaction.getUserId().equals(userId)
+                                && transaction.getType() == TransactionType.CREDIT
+                                && transaction.getAmount().compareTo(new BigDecimal("500.00")) == 0
+                                && transaction.getBalanceAfter().compareTo(new BigDecimal("1500.00")) == 0
+                                && transaction.getStatus().equals("SUCCESS")
+                )
+        );
     }
 
     @Test
@@ -279,6 +294,142 @@ import static org.mockito.Mockito.*;
         verify(walletRepository, never()).existsByUserId(anyLong());
         verify(walletRepository, never()).save(any(Wallet.class));
     }
+
+
+    @Test
+    void debitWallet_success() {
+
+        Long userId = 101L;
+
+        Wallet wallet = new Wallet(
+                userId,
+                new BigDecimal("1000.00"),
+                "INR"
+        );
+
+        when(walletRepository.findByUserIdForUpdate(userId))
+                .thenReturn(Optional.of(wallet));
+
+        when(walletRepository.save(any(Wallet.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Wallet result = walletService.debitWallet(
+                userId,
+                new BigDecimal("300.00")
+        );
+
+        assertEquals(
+                new BigDecimal("700.00"),
+                result.getBalance()
+        );
+
+        verify(walletRepository).findByUserIdForUpdate(userId);
+        verify(walletRepository).save(wallet);
+        verify(walletTransactionRepository).save(
+                argThat(transaction ->
+                        transaction.getUserId().equals(userId)
+                                && transaction.getType() == TransactionType.DEBIT
+                                && transaction.getAmount().compareTo(new BigDecimal("300.00")) == 0
+                                && transaction.getBalanceAfter().compareTo(new BigDecimal("700.00")) == 0
+                                && transaction.getStatus().equals("SUCCESS")
+                )
+        );
+    }
+
+    @Test
+    void debitWallet_insufficientBalance_throwsException() {
+
+        Long userId = 101L;
+
+        Wallet wallet = new Wallet(
+                userId,
+                new BigDecimal("100.00"),
+                "INR"
+        );
+
+        when(walletRepository.findByUserIdForUpdate(userId))
+                .thenReturn(Optional.of(wallet));
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> walletService.debitWallet(
+                        userId,
+                        new BigDecimal("200.00")
+                )
+        );
+
+        assertEquals("Insufficient balance", exception.getMessage());
+
+        verify(walletRepository).findByUserIdForUpdate(userId);
+        verify(walletRepository, never()).save(any(Wallet.class));
+    }
+
+    @Test
+    void debitWallet_invalidAmount_throwsException() {
+
+        Long userId = 101L;
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.debitWallet(userId, BigDecimal.ZERO)
+        );
+
+        assertEquals(
+                "Debit amount must be greater than zero",
+                exception.getMessage()
+        );
+
+        verify(walletRepository, never()).findByUserIdForUpdate(anyLong());
+        verify(walletRepository, never()).save(any(Wallet.class));
+    }
+
+    @Test
+    void debitWallet_invalidDecimalPlaces_throwsException() {
+
+        Long userId = 101L;
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.debitWallet(
+                        userId,
+                        new BigDecimal("10.123")
+                )
+        );
+
+        assertEquals(
+                "Debit amount can have maximum 2 decimal places",
+                exception.getMessage()
+        );
+
+        verify(walletRepository, never()).findByUserIdForUpdate(anyLong());
+        verify(walletRepository, never()).save(any(Wallet.class));
+    }
+
+    @Test
+    void debitWallet_walletNotFound_throwsException() {
+
+        Long userId = 999L;
+
+        when(walletRepository.findByUserIdForUpdate(userId))
+                .thenReturn(Optional.empty());
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> walletService.debitWallet(
+                        userId,
+                        new BigDecimal("100.00")
+                )
+        );
+
+        assertEquals(
+                "Wallet not found for user: 999",
+                exception.getMessage()
+        );
+
+        verify(walletRepository).findByUserIdForUpdate(userId);
+        verify(walletRepository, never()).save(any(Wallet.class));
+    }
+
 
 
 }

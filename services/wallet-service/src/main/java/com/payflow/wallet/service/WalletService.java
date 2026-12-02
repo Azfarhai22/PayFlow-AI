@@ -1,7 +1,10 @@
 package com.payflow.wallet.service;
 
+import com.payflow.wallet.entity.TransactionType;
 import com.payflow.wallet.entity.Wallet;
+import com.payflow.wallet.entity.WalletTransaction;
 import com.payflow.wallet.repository.WalletRepository;
+import com.payflow.wallet.repository.WalletTransactionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,10 +14,16 @@ import java.math.BigDecimal;
 public class WalletService {
 
     private final WalletRepository walletRepository;
+    private final WalletTransactionRepository walletTransactionRepository;
 
-    public WalletService(WalletRepository walletRepository) {
+    public WalletService(
+            WalletRepository walletRepository,
+            WalletTransactionRepository walletTransactionRepository
+    ) {
         this.walletRepository = walletRepository;
+        this.walletTransactionRepository = walletTransactionRepository;
     }
+
     @Transactional
     public Wallet createWallet(Long userId) {
 
@@ -69,8 +78,67 @@ public class WalletService {
                                     "Wallet not found for user: " + userId
                             ));
 
-            wallet.setBalance(wallet.getBalance().add(amount));
+        wallet.setBalance(wallet.getBalance().add(amount));
 
-            return walletRepository.save(wallet);
+        Wallet savedWallet = walletRepository.save(wallet);
+
+        WalletTransaction transaction = new WalletTransaction();
+        transaction.setWalletId(savedWallet.getId());
+        transaction.setUserId(userId);
+        transaction.setType(TransactionType.CREDIT);
+        transaction.setAmount(amount);
+        transaction.setBalanceAfter(savedWallet.getBalance());
+        transaction.setStatus("SUCCESS");
+        transaction.setDescription("Wallet credited successfully");
+
+        walletTransactionRepository.save(transaction);
+
+        return savedWallet;
+        }
+
+        @Transactional
+    public Wallet debitWallet (Long userId, BigDecimal amount){
+
+        if (userId == null || userId <= 0) {
+            throw new IllegalArgumentException("Invalid user ID");
+        }
+
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Debit amount must be greater than zero"
+            );
+        }
+
+        if (amount.scale() > 2) {
+            throw new IllegalArgumentException(
+                    "Debit amount can have maximum 2 decimal places"
+            );
+        }
+
+        Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Wallet not found for user: " + userId
+                        ));
+
+        if ((wallet.getBalance().compareTo(amount) < 0)) {
+            throw new IllegalStateException("Insufficient balance");
+        }
+
+            wallet.setBalance(wallet.getBalance().subtract(amount));
+
+            Wallet savedWallet = walletRepository.save(wallet);
+
+            WalletTransaction transaction = new WalletTransaction();
+            transaction.setWalletId(savedWallet.getId());
+            transaction.setUserId(userId);
+            transaction.setType(TransactionType.DEBIT);
+            transaction.setAmount(amount);
+            transaction.setBalanceAfter(savedWallet.getBalance());
+            transaction.setStatus("SUCCESS");
+            transaction.setDescription("Wallet debited successfully");
+
+            walletTransactionRepository.save(transaction);
+
+            return savedWallet;
         }
     }
