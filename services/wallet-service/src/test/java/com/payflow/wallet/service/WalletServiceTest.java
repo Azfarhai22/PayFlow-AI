@@ -2,6 +2,7 @@ package com.payflow.wallet.service;
 
 import com.payflow.wallet.entity.TransactionType;
 import com.payflow.wallet.entity.Wallet;
+import com.payflow.wallet.entity.WalletTransaction;
 import com.payflow.wallet.repository.WalletRepository;
 import com.payflow.wallet.repository.WalletTransactionRepository;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -430,6 +434,72 @@ import static org.mockito.Mockito.*;
         verify(walletRepository, never()).save(any(Wallet.class));
     }
 
+    @Test
+    void getTransactionHistory_success() {
 
+        Long userId = 101L;
+        PageRequest pageable = PageRequest.of(0, 10);
 
+        WalletTransaction transaction = new WalletTransaction();
+        transaction.setUserId(userId);
+        transaction.setAmount(new BigDecimal("500.00"));
+        transaction.setType(TransactionType.CREDIT);
+        transaction.setStatus("SUCCESS");
+
+        Page<WalletTransaction> expectedPage =
+                new PageImpl<>(java.util.List.of(transaction), pageable, 1);
+
+        when(walletTransactionRepository.findByUserId(userId, pageable))
+                .thenReturn(expectedPage);
+
+        Page<WalletTransaction> result =
+                walletService.getTransactionHistory(userId, pageable);
+
+        assertNotNull(result);
+        assertEquals(1, result.getTotalElements());
+        assertEquals(1, result.getContent().size());
+        assertEquals(userId, result.getContent().get(0).getUserId());
+
+        verify(walletTransactionRepository).findByUserId(userId, pageable);
+    }
+
+    @Test
+    void getTransactionHistory_invalidUserId_throwsException() {
+
+        Long userId = -1L;
+        PageRequest pageable = PageRequest.of(0, 10);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.getTransactionHistory(userId, pageable)
+        );
+
+        assertEquals("Invalid user ID", exception.getMessage());
+
+        verify(walletTransactionRepository, never())
+                .findByUserId(anyLong(), any());
+    }
+
+    @Test
+    void getTransactionHistory_paginationParametersPassedToRepository() {
+
+        Long userId = 101L;
+        PageRequest pageable = PageRequest.of(1, 5);
+
+        Page<WalletTransaction> emptyPage =
+                Page.empty(pageable);
+
+        when(walletTransactionRepository.findByUserId(userId, pageable))
+                .thenReturn(emptyPage);
+
+        Page<WalletTransaction> result =
+                walletService.getTransactionHistory(userId, pageable);
+
+        assertNotNull(result);
+        assertEquals(1, result.getNumber());
+        assertEquals(5, result.getSize());
+        assertTrue(result.isEmpty());
+
+        verify(walletTransactionRepository).findByUserId(userId, pageable);
+    }
 }
