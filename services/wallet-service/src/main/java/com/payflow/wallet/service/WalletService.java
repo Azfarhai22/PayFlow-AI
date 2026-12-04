@@ -5,6 +5,8 @@ import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.entity.WalletTransaction;
 import com.payflow.wallet.repository.WalletRepository;
 import com.payflow.wallet.repository.WalletTransactionRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -140,5 +142,17 @@ public class WalletService {
             walletTransactionRepository.save(transaction);
 
             return savedWallet;
+        }
+
+        @Transactional(readOnly = true)
+        public Page<WalletTransaction> getTransactionHistory(
+            Long userId,
+            Pageable pageable
+        ){
+        if (userId == null || userId <= 0) {
+            throw new IllegalArgumentException("Invalid user ID");
+        }
+
+        return walletTransactionRepository.findByUserId(userId, pageable);
         }
     }

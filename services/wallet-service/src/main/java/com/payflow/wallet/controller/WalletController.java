@@ -3,11 +3,17 @@ package com.payflow.wallet.controller;
 
 import com.payflow.wallet.dto.CreateWalletRequest;
 import com.payflow.wallet.dto.WalletResponse;
+import com.payflow.wallet.dto.WalletTransactionResponse;
 import com.payflow.wallet.entity.Wallet;
+import com.payflow.wallet.entity.WalletTransaction;
 import com.payflow.wallet.service.WalletService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -82,6 +88,41 @@ public class WalletController {
         Wallet wallet = walletService.debitWallet(userId, amount);
 
         return mapToResponse(wallet);
+    }
+    @GetMapping("/{userId}/transactions")
+    public Page<WalletTransactionResponse> getTransactionHistory(
+            @AuthenticationPrincipal Long authenticatedUserId,
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size ){
+        validateOwnership(authenticatedUserId, userId);
+
+        if(page < 0 || size < 1 || size > 100){
+            throw new IllegalArgumentException("Invalid pagination parameters");
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        Page<WalletTransaction> transactions =
+                walletService.getTransactionHistory(userId,pageable);
+
+        return transactions.map(transaction ->
+                new WalletTransactionResponse(
+                        transaction.getId(),
+                        transaction.getWalletId(),
+                        transaction.getUserId(),
+                        transaction.getType(),
+                        transaction.getAmount(),
+                        transaction.getBalanceAfter(),
+                        transaction.getStatus(),
+                        transaction.getDescription(),
+                        transaction.getCreatedAt()
+                )
+        );
     }
 
     private void validateOwnership(Long authenticatedUserId, Long requestedUserId) {
