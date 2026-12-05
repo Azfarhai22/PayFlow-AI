@@ -2,6 +2,7 @@
 package com.payflow.wallet.controller;
 
 import com.payflow.wallet.config.SecurityConfig;
+import com.payflow.wallet.idempotency.IdempotencyService;
 import com.payflow.wallet.security.JwtService;
 import com.payflow.wallet.service.WalletService;
 
@@ -33,6 +34,9 @@ class WalletControllerTest {
 
     @MockitoBean
     private WalletService walletService;
+
+    @MockitoBean
+    private IdempotencyService idempotencyService;
 
     @MockitoBean
     private JwtService jwtService;

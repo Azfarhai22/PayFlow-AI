@@ -6,10 +6,13 @@ import com.payflow.wallet.dto.WalletResponse;
 import com.payflow.wallet.dto.WalletTransactionResponse;
 import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.entity.WalletTransaction;
+import com.payflow.wallet.idempotency.IdempotencyService;
 import com.payflow.wallet.service.WalletService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,9 +30,12 @@ import java.math.BigDecimal;
 public class WalletController {
 
     private final WalletService walletService;
+    private final IdempotencyService idempotencyService;
 
-    public WalletController(WalletService walletService) {
+    public WalletController(
+            WalletService walletService, IdempotencyService idempotencyService) {
         this.walletService = walletService;
+        this.idempotencyService = idempotencyService;
     }
 
     @PostMapping
@@ -64,13 +70,29 @@ public class WalletController {
             @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
             @Digits(integer = 17, fraction = 2,
                     message = "Amount can have maximum 2 decimal places")
-            BigDecimal amount) {
+            BigDecimal amount,
+            @RequestHeader("Idempotency-Key")
+            @NotBlank(message = "Idempotency-Key is required")
+                    @Size(max = 255, message = "Idempotency=Key cannot exceed 255 characters")
+            String idempotencyKey
+            )
+    {
 
         validateOwnership(authenticatedUserId, userId);
 
-        Wallet wallet = walletService.creditWallet(userId, amount);
+        String requestHash = idempotencyService.generateRequestHash(
+                "CREDIT",
+                userId,
+                amount
+        );
 
-        return mapToResponse(wallet);
+        return idempotencyService.executeIdempotently(
+                userId,
+                idempotencyKey,
+                requestHash,
+                () -> mapToResponse(walletService.creditWallet(userId, amount)),
+                WalletResponse.class
+        );
     }
 
     @PostMapping("/{userId}/debit")
@@ -81,13 +103,28 @@ public class WalletController {
             @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
             @Digits(integer = 17, fraction = 2,
             message = "Amount can have maximum 2 decimal places")
-            BigDecimal amount){
-
+            BigDecimal amount,
+            @RequestHeader("Idempotency-Key")
+            @NotBlank(message = "Idempotency-Key is required")
+                    @Size(max = 255, message = "Idempotency-Key cannot exceed 255 characters")
+            String idempotencyKey
+    )
+    {
         validateOwnership(authenticatedUserId, userId);
 
-        Wallet wallet = walletService.debitWallet(userId, amount);
+        String requestHash = idempotencyService.generateRequestHash(
+                "DEBIT",
+                userId,
+                amount
+        );
 
-        return mapToResponse(wallet);
+        return idempotencyService.executeIdempotently(
+                userId,
+                idempotencyKey,
+                requestHash,
+                () -> mapToResponse(walletService.debitWallet(userId, amount)),
+                WalletResponse.class
+        );
     }
     @GetMapping("/{userId}/transactions")
     public Page<WalletTransactionResponse> getTransactionHistory(
