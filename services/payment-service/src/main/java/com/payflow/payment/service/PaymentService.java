@@ -2,6 +2,7 @@ package com.payflow.payment.service;
 
 import com.payflow.payment.entity.Payment;
 import com.payflow.payment.entity.PaymentStatus;
+import com.payflow.payment.exception.PaymentNotFoundException;
 import com.payflow.payment.repository.PaymentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,7 +50,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public Payment getPaymentByReference(String paymentReference) {
         return paymentRepository.findByPaymentReference(paymentReference)
-                .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
     }
 
     @Transactional(readOnly = true)

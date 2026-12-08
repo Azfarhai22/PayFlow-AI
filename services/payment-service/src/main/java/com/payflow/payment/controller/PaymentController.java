@@ -1,12 +1,15 @@
+
 package com.payflow.payment.controller;
 
+import com.payflow.payment.dto.PaymentRequest;
+import com.payflow.payment.dto.PaymentResponse;
 import com.payflow.payment.entity.Payment;
 import com.payflow.payment.service.PaymentService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -20,45 +23,41 @@ public class PaymentController {
     }
 
     @PostMapping
-    public ResponseEntity<Payment> createPayment(
+    public ResponseEntity<PaymentResponse> createPayment(
             @RequestParam Long userId,
-            @RequestParam BigDecimal amount,
-            @RequestParam String currency,
-            @RequestParam(required = false) String description) {
+            @Valid @RequestBody PaymentRequest request) {
 
         Payment payment = paymentService.createPayment(
-                userId, amount, currency, description
+                userId,
+                request.amount(),
+                request.currency(),
+                request.description()
         );
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(payment);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(PaymentResponse.from(payment));
     }
 
     @GetMapping("/{paymentReference}")
-    public ResponseEntity<Payment> getPayment(
-            @PathVariable String paymentReference){
+    public ResponseEntity<PaymentResponse> getPayment(
+            @PathVariable String paymentReference) {
 
         return ResponseEntity.ok(
-                paymentService.getPaymentByReference(
-                        paymentReference)
+                PaymentResponse.from(
+                        paymentService.getPaymentByReference(paymentReference)
+                )
         );
     }
 
     @GetMapping("/user/{userId}")
-    public ResponseEntity<List<Payment>> getUserPayments(
-            @PathVariable Long userId){
+    public ResponseEntity<List<PaymentResponse>> getUserPayments(
+            @PathVariable Long userId) {
 
-        return ResponseEntity.ok(
-                paymentService.getUserPayments(userId));
+        List<PaymentResponse> payments = paymentService.getUserPayments(userId)
+                .stream()
+                .map(PaymentResponse::from)
+                .toList();
+
+        return ResponseEntity.ok(payments);
     }
 }
-
-
-
-
-
-
-
-
-
-
-

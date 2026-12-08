@@ -3,6 +3,7 @@ package com.payflow.payment.service;
 
 import com.payflow.payment.entity.Payment;
 import com.payflow.payment.entity.PaymentStatus;
+import com.payflow.payment.exception.PaymentNotFoundException;
 import com.payflow.payment.repository.PaymentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,7 +100,7 @@ class PaymentServiceTest {
         when(paymentRepository.findByPaymentReference("PAY-404"))
                 .thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(PaymentNotFoundException.class,
                 () -> paymentService.getPaymentByReference("PAY-404"));
     }
 
