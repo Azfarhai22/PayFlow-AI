@@ -62,4 +62,24 @@ import static org.junit.jupiter.api.Assertions.*;
         );
         assertFalse(jwtService.isRefreshToken(token));
     }
+
+        @Test
+        void shouldIdentifyAccessTokenSuccessfully() {
+            String token = jwtService.geneerateToken(
+                    1L,
+                    "azfar@example.com"
+            );
+
+            assertTrue(jwtService.isAccessToken(token));
+        }
+
+        @Test
+        void shouldNotIdentifyRefreshTokenAsAccessToken() {
+            String token = jwtService.generateRefreshToken(
+                    1L,
+                    "azfar@example.com"
+            );
+
+            assertFalse(jwtService.isAccessToken(token));
+        }
 }

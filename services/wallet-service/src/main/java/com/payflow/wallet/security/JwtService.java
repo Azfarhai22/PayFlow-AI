@@ -33,7 +33,7 @@ public class JwtService {
 
         String tokenType = claims.get("tokenType", String.class);
 
-        return !"refresh".equals(tokenType);
+        return "access".equals(tokenType);
     }
 
     public Long extractUserId(String token) {

@@ -31,6 +31,7 @@ public class JwtService {
         return Jwts.builder()
         .subject(email)
         .claim("userId", userId)
+                .claim("tokenType", "access")
         .issuedAt(new Date())
         .expiration(new Date(System.currentTimeMillis() + accessTokenExpiration)) // 15 minutes
         .signWith(getSigningKey())
@@ -54,6 +55,17 @@ public class JwtService {
                 .parseSignedClaims(token)
                 .getPayload()
                 .get("tokenType", String.class)
+        );
+    }
+
+    public boolean isAccessToken(String token) {
+        return "access".equals(
+                Jwts.parser()
+                        .verifyWith(getSigningKey())
+                        .build()
+                        .parseSignedClaims(token)
+                        .getPayload()
+                        .get("tokenType", String.class)
         );
     }
 
