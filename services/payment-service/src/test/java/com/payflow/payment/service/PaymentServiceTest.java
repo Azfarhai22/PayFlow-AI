@@ -200,4 +200,80 @@ class PaymentServiceTest {
         assertEquals(1, result.size());
         assertEquals(1L, result.get(0).getUserId());
     }
+
+    @Test
+    void shouldMovePaymentFromPendingToProcessing() {
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+        when(paymentRepository.save(payment)).thenReturn(payment);
+
+        Payment result = paymentService.updatePaymentStatus(
+                "PAY-123", PaymentStatus.PROCESSING
+        );
+
+        assertEquals(PaymentStatus.PROCESSING, result.getStatus());
+        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void shouldMovePaymentFromProcessingToSuccess() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+        when(paymentRepository.save(payment)).thenReturn(payment);
+
+        Payment result = paymentService.updatePaymentStatus(
+                "PAY-123", PaymentStatus.SUCCESS
+        );
+
+        assertEquals(PaymentStatus.SUCCESS, result.getStatus());
+    }
+
+    @Test
+    void shouldMovePaymentFromProcessingToFailed() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+        when(paymentRepository.save(payment)).thenReturn(payment);
+
+        Payment result = paymentService.updatePaymentStatus(
+                "PAY-123", PaymentStatus.FAILED
+        );
+
+        assertEquals(PaymentStatus.FAILED, result.getStatus());
+    }
+
+    @Test
+    void shouldRejectInvalidPaymentStatusTransition() {
+        payment.setStatus(PaymentStatus.SUCCESS);
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.updatePaymentStatus(
+                        "PAY-123", PaymentStatus.FAILED
+                )
+        );
+
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenPaymentStatusUpdateTargetNotFound() {
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-404"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                PaymentNotFoundException.class,
+                () -> paymentService.updatePaymentStatus(
+                        "PAY-404", PaymentStatus.PROCESSING
+                )
+        );
+
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
 }

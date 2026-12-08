@@ -35,6 +35,9 @@ public class Payment {
     @Column(nullable = false, length = 20)
     private PaymentStatus status;
 
+    @Version
+    private Long version;
+
     @Column(length = 255)
     private String description;
 
@@ -99,6 +102,23 @@ public class Payment {
 
     public void setStatus(PaymentStatus status) {
         this.status = status;
+    }
+
+    public void transitionTo(PaymentStatus nextStatus) {
+        boolean validTransition = switch (status) {
+            case PENDING -> nextStatus == PaymentStatus.PROCESSING;
+            case PROCESSING -> nextStatus == PaymentStatus.SUCCESS
+                    || nextStatus == PaymentStatus.FAILED;
+            case SUCCESS, FAILED -> false;
+        };
+
+        if (!validTransition) {
+            throw new IllegalStateException(
+                    "Invalid payment status transition: " + status + " to " + nextStatus
+            );
+        }
+
+        this.status = nextStatus;
     }
 
     public String getDescription() {

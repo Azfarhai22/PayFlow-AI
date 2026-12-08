@@ -110,6 +110,20 @@ public class PaymentService {
                 .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
     }
 
+    @Transactional
+    public Payment updatePaymentStatus(
+            String paymentReference,
+            PaymentStatus nextStatus
+    ) {
+        Payment payment = paymentRepository
+                .findWithOptimisticLockByPaymentReference(paymentReference)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
+
+        payment.transitionTo(nextStatus);
+
+        return paymentRepository.save(payment);
+    }
+
     @Transactional(readOnly = true)
     public List<Payment> getUserPayments(Long userId) {
         return paymentRepository.findByUserIdOrderByCreatedAtDesc(userId);

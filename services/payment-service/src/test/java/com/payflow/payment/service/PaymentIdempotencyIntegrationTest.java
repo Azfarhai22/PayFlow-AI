@@ -2,7 +2,9 @@ package com.payflow.payment.service;
 
 import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.IdempotencyConflictException;
+import com.payflow.payment.exception.PaymentNotFoundException;
 import com.payflow.payment.repository.PaymentIdempotencyRepository;
 import com.payflow.payment.repository.PaymentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,10 +14,13 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -55,6 +60,9 @@ class PaymentIdempotencyIntegrationTest {
 
     @Autowired
     private PaymentIdempotencyRepository idempotencyRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void cleanDatabase() {
@@ -178,5 +186,199 @@ class PaymentIdempotencyIntegrationTest {
 
         assertEquals(0, paymentRepository.count());
         assertEquals(0, idempotencyRepository.count());
+    }
+
+    @Test
+    void shouldPersistPendingToProcessingTransition() {
+        PaymentRequest request = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Status test"
+        );
+
+        Payment created = paymentService.createPayment(1L, request, "status-key-1");
+
+        paymentService.updatePaymentStatus(
+                created.getPaymentReference(),
+                PaymentStatus.PROCESSING
+        );
+
+        Payment updated = paymentRepository
+                .findByPaymentReference(created.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals(PaymentStatus.PROCESSING, updated.getStatus());
+    }
+
+    @Test
+    void shouldPersistProcessingToSuccessTransition() {
+        PaymentRequest request = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Success test"
+        );
+
+        Payment created = paymentService.createPayment(1L, request, "status-key-2");
+
+        paymentService.updatePaymentStatus(
+                created.getPaymentReference(),
+                PaymentStatus.PROCESSING
+        );
+
+        paymentService.updatePaymentStatus(
+                created.getPaymentReference(),
+                PaymentStatus.SUCCESS
+        );
+
+        Payment updated = paymentRepository
+                .findByPaymentReference(created.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals(PaymentStatus.SUCCESS, updated.getStatus());
+    }
+
+    @Test
+    void shouldPersistProcessingToFailedTransition() {
+        PaymentRequest request = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Failure test"
+        );
+
+        Payment created = paymentService.createPayment(1L, request, "status-key-3");
+
+        paymentService.updatePaymentStatus(
+                created.getPaymentReference(),
+                PaymentStatus.PROCESSING
+        );
+
+        paymentService.updatePaymentStatus(
+                created.getPaymentReference(),
+                PaymentStatus.FAILED
+        );
+
+        Payment updated = paymentRepository
+                .findByPaymentReference(created.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals(PaymentStatus.FAILED, updated.getStatus());
+    }
+
+    @Test
+    void shouldNotChangeDatabaseWhenStatusTransitionIsInvalid() {
+        PaymentRequest request = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Invalid transition test"
+        );
+
+        Payment created = paymentService.createPayment(1L, request, "status-key-4");
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.updatePaymentStatus(
+                        created.getPaymentReference(),
+                        PaymentStatus.SUCCESS
+                )
+        );
+
+        Payment unchanged = paymentRepository
+                .findByPaymentReference(created.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals(PaymentStatus.PENDING, unchanged.getStatus());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenUpdatingNonExistingPayment() {
+        assertThrows(
+                PaymentNotFoundException.class,
+                () -> paymentService.updatePaymentStatus(
+                        "PAY-DOES-NOT-EXIST",
+                        PaymentStatus.PROCESSING
+                )
+        );
+    }
+
+    @Test
+    void shouldPreventConcurrentPaymentStatusUpdates() throws Exception {
+        PaymentRequest request = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Concurrent status test"
+        );
+
+        Payment created = paymentService.createPayment(
+                1L,
+                request,
+                "concurrent-status-key"
+        );
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        TransactionTemplate transactionTemplate =
+                new TransactionTemplate(transactionManager);
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+
+            Callable<String> updateTask = () -> {
+                try {
+                    transactionTemplate.execute(status -> {
+                        Payment payment = paymentRepository
+                                .findWithOptimisticLockByPaymentReference(
+                                        created.getPaymentReference()
+                                )
+                                .orElseThrow();
+
+                        ready.countDown();
+
+                        try {
+                            if (!start.await(10, TimeUnit.SECONDS)) {
+                                throw new IllegalStateException(
+                                        "Start signal timed out"
+                                );
+                            }
+                        } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(exception);
+                        }
+
+                        payment.transitionTo(PaymentStatus.PROCESSING);
+                        paymentRepository.saveAndFlush(payment);
+
+                        return null;
+                    });
+
+                    return "SUCCESS";
+
+                } catch (OptimisticLockingFailureException exception) {
+                    return "CONFLICT";
+                }
+            };
+
+            Future<String> first = executor.submit(updateTask);
+            Future<String> second = executor.submit(updateTask);
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            String firstResult = first.get(30, TimeUnit.SECONDS);
+            String secondResult = second.get(30, TimeUnit.SECONDS);
+
+            assertNotEquals(firstResult, secondResult);
+            assertTrue(
+                    firstResult.equals("SUCCESS") || secondResult.equals("SUCCESS")
+            );
+            assertTrue(
+                    firstResult.equals("CONFLICT") || secondResult.equals("CONFLICT")
+            );
+        }
+
+        Payment finalPayment = paymentRepository
+                .findByPaymentReference(created.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals(PaymentStatus.PROCESSING, finalPayment.getStatus());
     }
 }
