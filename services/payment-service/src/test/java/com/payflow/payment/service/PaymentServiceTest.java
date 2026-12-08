@@ -1,9 +1,13 @@
 
 package com.payflow.payment.service;
 
+import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentIdempotency;
 import com.payflow.payment.entity.PaymentStatus;
+import com.payflow.payment.exception.IdempotencyConflictException;
 import com.payflow.payment.exception.PaymentNotFoundException;
+import com.payflow.payment.repository.PaymentIdempotencyRepository;
 import com.payflow.payment.repository.PaymentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,10 +30,17 @@ class PaymentServiceTest {
     @Mock
     private PaymentRepository paymentRepository;
 
+    @Mock
+    private PaymentIdempotencyRepository idempotencyRepository;
+
+    @Mock
+    private PaymentRequestHasher requestHasher;
+
     @InjectMocks
     private PaymentService paymentService;
 
     private Payment payment;
+    private PaymentRequest request;
 
     @BeforeEach
     void setUp() {
@@ -39,50 +50,123 @@ class PaymentServiceTest {
         payment.setAmount(new BigDecimal("500.00"));
         payment.setCurrency("INR");
         payment.setStatus(PaymentStatus.PENDING);
+
+        request = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Test payment"
+        );
     }
 
     @Test
     void shouldCreatePaymentSuccessfully() {
+        when(requestHasher.hash(request)).thenReturn("hash-123");
+        when(idempotencyRepository.insertIfAbsent(
+                eq(1L), eq("key-123"), eq("hash-123"), any(String.class)
+        )).thenReturn(1);
         when(paymentRepository.save(any(Payment.class))).thenReturn(payment);
 
-        Payment result = paymentService.createPayment(
-                1L, new BigDecimal("500.00"), "INR", "Test payment"
-        );
+        Payment result = paymentService.createPayment(1L, request, "key-123");
 
         assertNotNull(result);
         assertEquals(PaymentStatus.PENDING, result.getStatus());
         assertEquals(new BigDecimal("500.00"), result.getAmount());
-        verify(paymentRepository, times(1)).save(any(Payment.class));
+        verify(idempotencyRepository).insertIfAbsent(
+                eq(1L), eq("key-123"), eq("hash-123"), any(String.class)
+        );
+        verify(paymentRepository).save(any(Payment.class));
+    }
+
+    @Test
+    void shouldReturnExistingPaymentForSameRequestAndKey() {
+        when(requestHasher.hash(request)).thenReturn("hash-123");
+        when(idempotencyRepository.insertIfAbsent(
+                eq(1L), eq("key-123"), eq("hash-123"), any(String.class)
+        )).thenReturn(0);
+
+        PaymentIdempotency record = new PaymentIdempotency();
+        record.setRequestHash("hash-123");
+        record.setPaymentReference("PAY-123");
+
+        when(idempotencyRepository.findByUserIdAndIdempotencyKey(1L, "key-123"))
+                .thenReturn(Optional.of(record));
+        when(paymentRepository.findByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        Payment result = paymentService.createPayment(1L, request, "key-123");
+
+        assertEquals("PAY-123", result.getPaymentReference());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void shouldThrowConflictForDifferentRequestWithSameKey() {
+        when(requestHasher.hash(request)).thenReturn("new-hash");
+        when(idempotencyRepository.insertIfAbsent(
+                eq(1L), eq("key-123"), eq("new-hash"), any(String.class)
+        )).thenReturn(0);
+
+        PaymentIdempotency record = new PaymentIdempotency();
+        record.setRequestHash("old-hash");
+        record.setPaymentReference("PAY-123");
+
+        when(idempotencyRepository.findByUserIdAndIdempotencyKey(1L, "key-123"))
+                .thenReturn(Optional.of(record));
+
+        assertThrows(
+                IdempotencyConflictException.class,
+                () -> paymentService.createPayment(1L, request, "key-123")
+        );
+
+        verify(paymentRepository, never()).save(any(Payment.class));
     }
 
     @Test
     void shouldThrowExceptionForInvalidUserId() {
-        assertThrows(IllegalArgumentException.class,
-                () -> paymentService.createPayment(
-                        0L, new BigDecimal("500.00"), "INR", "Test"
-                ));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.createPayment(0L, request, "key-123")
+        );
 
-        verifyNoInteractions(paymentRepository);
+        verifyNoInteractions(paymentRepository, idempotencyRepository, requestHasher);
     }
 
     @Test
     void shouldThrowExceptionForInvalidAmount() {
-        assertThrows(IllegalArgumentException.class,
-                () -> paymentService.createPayment(
-                        1L, BigDecimal.ZERO, "INR", "Test"
-                ));
+        PaymentRequest invalidRequest = new PaymentRequest(
+                BigDecimal.ZERO, "INR", "Test"
+        );
 
-        verifyNoInteractions(paymentRepository);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.createPayment(1L, invalidRequest, "key-123")
+        );
+
+        verifyNoInteractions(paymentRepository, idempotencyRepository, requestHasher);
     }
 
     @Test
     void shouldThrowExceptionForInvalidCurrency() {
-        assertThrows(IllegalArgumentException.class,
-                () -> paymentService.createPayment(
-                        1L, new BigDecimal("500.00"), "IN", "Test"
-                ));
+        PaymentRequest invalidRequest = new PaymentRequest(
+                new BigDecimal("500.00"), "IN", "Test"
+        );
 
-        verifyNoInteractions(paymentRepository);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.createPayment(1L, invalidRequest, "key-123")
+        );
+
+        verifyNoInteractions(paymentRepository, idempotencyRepository, requestHasher);
+    }
+
+    @Test
+    void shouldThrowExceptionForInvalidIdempotencyKey() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.createPayment(1L, request, " ")
+        );
+
+        verifyNoInteractions(paymentRepository, idempotencyRepository, requestHasher);
     }
 
     @Test
@@ -100,8 +184,10 @@ class PaymentServiceTest {
         when(paymentRepository.findByPaymentReference("PAY-404"))
                 .thenReturn(Optional.empty());
 
-        assertThrows(PaymentNotFoundException.class,
-                () -> paymentService.getPaymentByReference("PAY-404"));
+        assertThrows(
+                PaymentNotFoundException.class,
+                () -> paymentService.getPaymentByReference("PAY-404")
+        );
     }
 
     @Test

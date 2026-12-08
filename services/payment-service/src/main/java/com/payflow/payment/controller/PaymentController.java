@@ -25,13 +25,13 @@ public class PaymentController {
     @PostMapping
     public ResponseEntity<PaymentResponse> createPayment(
             @RequestParam Long userId,
-            @Valid @RequestBody PaymentRequest request) {
+            @Valid @RequestBody PaymentRequest request,
+            @RequestHeader("Idempotency-Key") String idempotency) {
 
         Payment payment = paymentService.createPayment(
                 userId,
-                request.amount(),
-                request.currency(),
-                request.description()
+                request,
+                idempotency
         );
 
         return ResponseEntity.status(HttpStatus.CREATED)
