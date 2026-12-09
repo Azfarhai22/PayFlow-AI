@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,7 +34,9 @@ public class WalletController {
     private final IdempotencyService idempotencyService;
 
     public WalletController(
-            WalletService walletService, IdempotencyService idempotencyService) {
+            WalletService walletService,
+            IdempotencyService idempotencyService
+    ) {
         this.walletService = walletService;
         this.idempotencyService = idempotencyService;
     }
@@ -41,7 +44,8 @@ public class WalletController {
     @PostMapping
     public WalletResponse createWallet(
             @AuthenticationPrincipal Long authenticatedUserId,
-            @Valid @RequestBody CreateWalletRequest request) {
+            @Valid @RequestBody CreateWalletRequest request
+    ) {
 
         validateOwnership(authenticatedUserId, request.getUserId());
 
@@ -53,7 +57,8 @@ public class WalletController {
     @GetMapping("/{userId}")
     public WalletResponse getWallet(
             @AuthenticationPrincipal Long authenticatedUserId,
-            @PathVariable Long userId) {
+            @PathVariable Long userId
+    ) {
 
         validateOwnership(authenticatedUserId, userId);
 
@@ -73,17 +78,17 @@ public class WalletController {
             BigDecimal amount,
             @RequestHeader("Idempotency-Key")
             @NotBlank(message = "Idempotency-Key is required")
-                    @Size(max = 255, message = "Idempotency=Key cannot exceed 255 characters")
+            @Size(max = 255, message = "Idempotency-Key cannot exceed 255 characters")
             String idempotencyKey
-            )
-    {
+    ) {
 
         validateOwnership(authenticatedUserId, userId);
 
         String requestHash = idempotencyService.generateRequestHash(
                 "CREDIT",
                 userId,
-                amount
+                amount,
+                "INR"
         );
 
         return idempotencyService.executeIdempotently(
@@ -102,39 +107,49 @@ public class WalletController {
             @RequestParam
             @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
             @Digits(integer = 17, fraction = 2,
-            message = "Amount can have maximum 2 decimal places")
+                    message = "Amount can have maximum 2 decimal places")
             BigDecimal amount,
+            @RequestParam
+            @NotBlank(message = "Currency is required")
+            @Pattern(regexp = "[A-Z]{3}", message = "Invalid currency format")
+            String currency,
             @RequestHeader("Idempotency-Key")
             @NotBlank(message = "Idempotency-Key is required")
-                    @Size(max = 255, message = "Idempotency-Key cannot exceed 255 characters")
+            @Size(max = 255, message = "Idempotency-Key cannot exceed 255 characters")
             String idempotencyKey
-    )
-    {
+    ) {
+
         validateOwnership(authenticatedUserId, userId);
 
         String requestHash = idempotencyService.generateRequestHash(
                 "DEBIT",
                 userId,
-                amount
+                amount,
+                currency
         );
 
         return idempotencyService.executeIdempotently(
                 userId,
                 idempotencyKey,
                 requestHash,
-                () -> mapToResponse(walletService.debitWallet(userId, amount)),
+                () -> mapToResponse(
+                        walletService.debitWallet(userId, amount, currency)
+                ),
                 WalletResponse.class
         );
     }
+
     @GetMapping("/{userId}/transactions")
     public Page<WalletTransactionResponse> getTransactionHistory(
             @AuthenticationPrincipal Long authenticatedUserId,
             @PathVariable Long userId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size ){
+            @RequestParam(defaultValue = "10") int size
+    ) {
+
         validateOwnership(authenticatedUserId, userId);
 
-        if(page < 0 || size < 1 || size > 100){
+        if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("Invalid pagination parameters");
         }
 
@@ -145,7 +160,7 @@ public class WalletController {
         );
 
         Page<WalletTransaction> transactions =
-                walletService.getTransactionHistory(userId,pageable);
+                walletService.getTransactionHistory(userId, pageable);
 
         return transactions.map(transaction ->
                 new WalletTransactionResponse(
@@ -162,7 +177,10 @@ public class WalletController {
         );
     }
 
-    private void validateOwnership(Long authenticatedUserId, Long requestedUserId) {
+    private void validateOwnership(
+            Long authenticatedUserId,
+            Long requestedUserId
+    ) {
 
         if (authenticatedUserId == null ||
                 !authenticatedUserId.equals(requestedUserId)) {

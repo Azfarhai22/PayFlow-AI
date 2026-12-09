@@ -1,3 +1,4 @@
+
 package com.payflow.wallet.service;
 
 import com.payflow.wallet.entity.TransactionType;
@@ -38,6 +39,7 @@ public class WalletService {
                     "Wallet already exists for user: " + userId
             );
         }
+
         Wallet wallet = new Wallet(
                 userId,
                 BigDecimal.ZERO,
@@ -48,6 +50,7 @@ public class WalletService {
     }
 
     public Wallet getWalletByUserId(Long userId) {
+
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException("Invalid user ID");
         }
@@ -59,26 +62,28 @@ public class WalletService {
     }
 
     @Transactional
-        public Wallet creditWallet (Long userId, BigDecimal amount){
+    public Wallet creditWallet(Long userId, BigDecimal amount) {
 
-            if (userId == null || userId <= 0) {
-                throw new IllegalArgumentException("Invalid user ID");
-            }
+        if (userId == null || userId <= 0) {
+            throw new IllegalArgumentException("Invalid user ID");
+        }
 
-            if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-                throw new IllegalArgumentException(
-                        "Credit amount must be greater than zero"
-                );
-            }
-            if (amount.scale() > 2) {
-                throw new IllegalArgumentException(
-                        "Credit amount can have maximum 2 decimal places"
-                );
-            }
-            Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
-                            .orElseThrow(() -> new IllegalStateException(
-                                    "Wallet not found for user: " + userId
-                            ));
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Credit amount must be greater than zero"
+            );
+        }
+
+        if (amount.scale() > 2) {
+            throw new IllegalArgumentException(
+                    "Credit amount can have maximum 2 decimal places"
+            );
+        }
+
+        Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Wallet not found for user: " + userId
+                ));
 
         wallet.setBalance(wallet.getBalance().add(amount));
 
@@ -96,10 +101,19 @@ public class WalletService {
         walletTransactionRepository.save(transaction);
 
         return savedWallet;
-        }
+    }
 
-        @Transactional
-    public Wallet debitWallet (Long userId, BigDecimal amount){
+    @Transactional
+    public Wallet debitWallet(Long userId, BigDecimal amount) {
+        return debitWallet(userId, amount, "INR");
+    }
+
+    @Transactional
+    public Wallet debitWallet(
+            Long userId,
+            BigDecimal amount,
+            String currency
+    ) {
 
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException("Invalid user ID");
@@ -117,42 +131,53 @@ public class WalletService {
             );
         }
 
-        Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
-                        .orElseThrow(() -> new IllegalStateException(
-                                "Wallet not found for user: " + userId
-                        ));
+        if (currency == null || !currency.matches("[A-Z]{3}")) {
+            throw new IllegalArgumentException("Invalid currency");
+        }
 
-        if ((wallet.getBalance().compareTo(amount) < 0)) {
+        Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Wallet not found for user: " + userId
+                ));
+
+        if (!wallet.getCurrency().equals(currency)) {
+            throw new IllegalArgumentException(
+                    "Currency does not match wallet currency"
+            );
+        }
+
+        if (wallet.getBalance().compareTo(amount) < 0) {
             throw new IllegalStateException("Insufficient balance");
         }
 
-            wallet.setBalance(wallet.getBalance().subtract(amount));
+        wallet.setBalance(wallet.getBalance().subtract(amount));
 
-            Wallet savedWallet = walletRepository.save(wallet);
+        Wallet savedWallet = walletRepository.save(wallet);
 
-            WalletTransaction transaction = new WalletTransaction();
-            transaction.setWalletId(savedWallet.getId());
-            transaction.setUserId(userId);
-            transaction.setType(TransactionType.DEBIT);
-            transaction.setAmount(amount);
-            transaction.setBalanceAfter(savedWallet.getBalance());
-            transaction.setStatus("SUCCESS");
-            transaction.setDescription("Wallet debited successfully");
+        WalletTransaction transaction = new WalletTransaction();
+        transaction.setWalletId(savedWallet.getId());
+        transaction.setUserId(userId);
+        transaction.setType(TransactionType.DEBIT);
+        transaction.setAmount(amount);
+        transaction.setBalanceAfter(savedWallet.getBalance());
+        transaction.setStatus("SUCCESS");
+        transaction.setDescription("Wallet debited successfully");
 
-            walletTransactionRepository.save(transaction);
+        walletTransactionRepository.save(transaction);
 
-            return savedWallet;
-        }
+        return savedWallet;
+    }
 
-        @Transactional(readOnly = true)
-        public Page<WalletTransaction> getTransactionHistory(
+    @Transactional(readOnly = true)
+    public Page<WalletTransaction> getTransactionHistory(
             Long userId,
             Pageable pageable
-        ){
+    ) {
+
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException("Invalid user ID");
         }
 
         return walletTransactionRepository.findByUserId(userId, pageable);
-        }
     }
+}

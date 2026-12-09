@@ -1,4 +1,3 @@
-
 package com.payflow.wallet.idempotency;
 
 import com.payflow.wallet.entity.Wallet;
@@ -34,10 +33,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DataJpaTest
 @Testcontainers
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({WalletService.class,
+@Import({
+        WalletService.class,
         IdempotencyService.class,
-        JacksonAutoConfiguration.class,
-
+        JacksonAutoConfiguration.class
 })
 @AutoConfigureTestDatabase(
         replace = AutoConfigureTestDatabase.Replace.NONE
@@ -93,7 +92,8 @@ class IdempotencyServiceIntegrationTest {
         String requestHash = idempotencyService.generateRequestHash(
                 "CREDIT",
                 userId,
-                new BigDecimal("500.00")
+                new BigDecimal("500.00"),
+                "INR"
         );
 
         AtomicInteger executionCount = new AtomicInteger(0);
@@ -134,7 +134,8 @@ class IdempotencyServiceIntegrationTest {
         String firstHash = idempotencyService.generateRequestHash(
                 "CREDIT",
                 userId,
-                new BigDecimal("500.00")
+                new BigDecimal("500.00"),
+                "INR"
         );
 
         idempotencyService.executeIdempotently(
@@ -148,7 +149,8 @@ class IdempotencyServiceIntegrationTest {
         String differentHash = idempotencyService.generateRequestHash(
                 "CREDIT",
                 userId,
-                new BigDecimal("1000.00")
+                new BigDecimal("1000.00"),
+                "INR"
         );
 
         ResponseStatusException exception = assertThrows(
@@ -177,7 +179,8 @@ class IdempotencyServiceIntegrationTest {
         String requestHash = idempotencyService.generateRequestHash(
                 "DEBIT",
                 userId,
-                new BigDecimal("200.00")
+                new BigDecimal("200.00"),
+                "INR"
         );
 
         AtomicInteger executionCount = new AtomicInteger(0);
@@ -209,7 +212,6 @@ class IdempotencyServiceIntegrationTest {
         assertEquals(1, executionCount.get());
     }
 
-
     @Test
     void duplicateCreditRequest_updatesWalletBalanceOnlyOnce() {
 
@@ -224,7 +226,8 @@ class IdempotencyServiceIntegrationTest {
         String requestHash = idempotencyService.generateRequestHash(
                 "CREDIT",
                 userId,
-                amount
+                amount,
+                "INR"
         );
 
         String firstResponse = idempotencyService.executeIdempotently(
@@ -256,7 +259,6 @@ class IdempotencyServiceIntegrationTest {
         );
     }
 
-
     @Test
     void duplicateDebitRequest_updatesWalletBalanceOnlyOnce() {
 
@@ -271,7 +273,8 @@ class IdempotencyServiceIntegrationTest {
         String requestHash = idempotencyService.generateRequestHash(
                 "DEBIT",
                 userId,
-                amount
+                amount,
+                "INR"
         );
 
         String firstResponse = idempotencyService.executeIdempotently(
@@ -310,7 +313,6 @@ class IdempotencyServiceIntegrationTest {
         );
     }
 
-
     @Test
     void concurrentDuplicateRequests_executeCreditOnlyOnce() throws Exception {
 
@@ -325,7 +327,8 @@ class IdempotencyServiceIntegrationTest {
         String requestHash = idempotencyService.generateRequestHash(
                 "CREDIT",
                 userId,
-                amount
+                amount,
+                "INR"
         );
 
         int requestCount = 10;
@@ -377,10 +380,54 @@ class IdempotencyServiceIntegrationTest {
         );
 
         assertEquals(1, executionCount.get());
-        assertEquals(0, new BigDecimal("1500.00")
-                .compareTo(updatedWallet.getBalance()));
+        assertEquals(
+                0,
+                new BigDecimal("1500.00")
+                        .compareTo(updatedWallet.getBalance())
+        );
         assertEquals(1, transactions.getTotalElements());
     }
 
+
+    @Test
+    void differentCurrency_generatesDifferentRequestHash() {
+
+        Long userId = 401L;
+        BigDecimal amount = new BigDecimal("100.00");
+
+        String inrHash = idempotencyService.generateRequestHash(
+                "DEBIT", userId, amount, "INR"
+        );
+
+        String usdHash = idempotencyService.generateRequestHash(
+                "DEBIT", userId, amount, "USD"
+        );
+
+        org.junit.jupiter.api.Assertions.assertNotEquals(inrHash, usdHash);
+    }
+
+    @Test
+    void debitWithCurrencyMismatch_rejectsRequestAndPreservesBalance() {
+
+        Long userId = 402L;
+        BigDecimal amount = new BigDecimal("200.00");
+
+        walletRepository.saveAndFlush(
+                new Wallet(userId, new BigDecimal("1000.00"), "INR")
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.debitWallet(userId, amount, "USD")
+        );
+
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow();
+
+        assertEquals(
+                0,
+                new BigDecimal("1000.00").compareTo(wallet.getBalance())
+        );
+    }
 
 }

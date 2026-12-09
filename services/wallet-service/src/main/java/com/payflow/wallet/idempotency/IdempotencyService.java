@@ -25,14 +25,17 @@ public class IdempotencyService {
         this.objectMapper = objectMapper;
     }
 
+
     public String generateRequestHash(
             String operation,
             Long userId,
-            BigDecimal amount
+            BigDecimal amount,
+            String currency
     ) {
         String normalizedAmount = amount.stripTrailingZeros().toPlainString();
 
-        String requestData = operation + ":" + userId + ":" + normalizedAmount;
+        String requestData = operation + ":" + userId + ":"
+                + normalizedAmount + ":" + currency;
 
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -42,6 +45,7 @@ public class IdempotencyService {
             throw new IllegalStateException("SHA-256 algorithm is unavailable", exception);
         }
     }
+
 
     @Transactional
     public boolean registerRequest(
