@@ -8,6 +8,7 @@ import com.payflow.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,7 +25,7 @@ public class PaymentController {
 
     @PostMapping
     public ResponseEntity<PaymentResponse> createPayment(
-            @RequestParam Long userId,
+            @AuthenticationPrincipal Long userId,
             @Valid @RequestBody PaymentRequest request,
             @RequestHeader("Idempotency-Key") String idempotency) {
 
@@ -40,18 +41,19 @@ public class PaymentController {
 
     @GetMapping("/{paymentReference}")
     public ResponseEntity<PaymentResponse> getPayment(
+            @AuthenticationPrincipal Long userId,
             @PathVariable String paymentReference) {
 
         return ResponseEntity.ok(
                 PaymentResponse.from(
-                        paymentService.getPaymentByReference(paymentReference)
+                        paymentService.getPaymentByReference(paymentReference, userId)
                 )
         );
     }
 
-    @GetMapping("/user/{userId}")
+    @GetMapping("/user")
     public ResponseEntity<List<PaymentResponse>> getUserPayments(
-            @PathVariable Long userId) {
+            @AuthenticationPrincipal Long userId) {
 
         List<PaymentResponse> payments = paymentService.getUserPayments(userId)
                 .stream()

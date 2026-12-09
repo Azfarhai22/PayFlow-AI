@@ -104,12 +104,6 @@ public class PaymentService {
         return paymentRepository.save(payment);
     }
 
-    @Transactional(readOnly = true)
-    public Payment getPaymentByReference(String paymentReference) {
-        return paymentRepository.findByPaymentReference(paymentReference)
-                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
-    }
-
     @Transactional
     public Payment updatePaymentStatus(
             String paymentReference,
@@ -122,6 +116,22 @@ public class PaymentService {
         payment.transitionTo(nextStatus);
 
         return paymentRepository.save(payment);
+    }
+
+    @Transactional(readOnly = true)
+    public Payment getPaymentByReference(String paymentReference, Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new IllegalArgumentException("Invalid user id");
+        }
+
+        Payment payment = paymentRepository.findByPaymentReference(paymentReference)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
+
+        if (!payment.getUserId().equals(userId)) {
+            throw new PaymentNotFoundException("Payment not found");
+        }
+        return payment;
+
     }
 
     @Transactional(readOnly = true)

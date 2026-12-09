@@ -22,6 +22,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -71,6 +72,7 @@ class PaymentServiceTest {
         assertNotNull(result);
         assertEquals(PaymentStatus.PENDING, result.getStatus());
         assertEquals(new BigDecimal("500.00"), result.getAmount());
+
         verify(idempotencyRepository).insertIfAbsent(
                 eq(1L), eq("key-123"), eq("hash-123"), any(String.class)
         );
@@ -170,13 +172,14 @@ class PaymentServiceTest {
     }
 
     @Test
-    void shouldGetPaymentByReference() {
+    void shouldGetPaymentByReferenceForOwner() {
         when(paymentRepository.findByPaymentReference("PAY-123"))
                 .thenReturn(Optional.of(payment));
 
-        Payment result = paymentService.getPaymentByReference("PAY-123");
+        Payment result = paymentService.getPaymentByReference("PAY-123", 1L);
 
         assertEquals("PAY-123", result.getPaymentReference());
+        assertEquals(1L, result.getUserId());
     }
 
     @Test
@@ -186,7 +189,7 @@ class PaymentServiceTest {
 
         assertThrows(
                 PaymentNotFoundException.class,
-                () -> paymentService.getPaymentByReference("PAY-404")
+                () -> paymentService.getPaymentByReference("PAY-404", 1L)
         );
     }
 
@@ -275,5 +278,26 @@ class PaymentServiceTest {
         );
 
         verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void shouldDenyPaymentAccessToAnotherUser() {
+        when(paymentRepository.findByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                PaymentNotFoundException.class,
+                () -> paymentService.getPaymentByReference("PAY-123", 2L)
+        );
+    }
+
+    @Test
+    void shouldRejectPaymentLookupWithInvalidUserId() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.getPaymentByReference("PAY-123", 0L)
+        );
+
+        verifyNoInteractions(paymentRepository);
     }
 }

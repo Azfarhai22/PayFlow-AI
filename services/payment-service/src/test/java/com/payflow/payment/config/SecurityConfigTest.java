@@ -70,7 +70,7 @@ class SecurityConfigTest {
 
         when(jwtService.extractUserId("access-token"))
                 .thenReturn(101L);
-        when(paymentService.getPaymentByReference("test-reference"))
+        when(paymentService.getPaymentByReference("test-reference", 101L))
                 .thenThrow(new PaymentNotFoundException("Payment not found"));
 
         mockMvc.perform(
