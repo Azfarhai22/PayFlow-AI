@@ -1,6 +1,8 @@
+
 package com.payflow.wallet.config;
 
 import com.payflow.wallet.security.JwtAuthenticationFilter;
+import com.payflow.wallet.security.ServiceAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -15,9 +17,14 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ServiceAuthenticationFilter serviceAuthenticationFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            ServiceAuthenticationFilter serviceAuthenticationFilter
+    ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.serviceAuthenticationFilter = serviceAuthenticationFilter;
     }
 
     @Bean
@@ -31,10 +38,16 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/internal/v1/**")
+                        .hasAuthority("SCOPE_wallet:debit")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(
                         jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                )
+                .addFilterBefore(
+                        serviceAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
                 );
 
@@ -43,13 +56,23 @@ public class SecurityConfig {
 
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(
-            JwtAuthenticationFilter filter) {
-
+            JwtAuthenticationFilter filter
+    ) {
         FilterRegistrationBean<JwtAuthenticationFilter> registration =
                 new FilterRegistrationBean<>(filter);
 
         registration.setEnabled(false);
+        return registration;
+    }
 
+    @Bean
+    public FilterRegistrationBean<ServiceAuthenticationFilter> serviceFilterRegistration(
+            ServiceAuthenticationFilter filter
+    ) {
+        FilterRegistrationBean<ServiceAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(filter);
+
+        registration.setEnabled(false);
         return registration;
     }
 }

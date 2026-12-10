@@ -22,6 +22,9 @@ spring:
 jwt:
   secret: ${JWT_SECRET}
 
+service-jwt:
+  secret: ${SERVICE_JWT_SECRET}
+
 services:
   wallet:
     base-url: http://localhost:8082

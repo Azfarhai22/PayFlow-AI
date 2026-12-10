@@ -24,6 +24,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return request.getRequestURI().startsWith("/internal/v1/");
+    }
+
+    @Override
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,
@@ -33,14 +38,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
-                    "Missing or invalid Authorization Header");
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Missing or invalid Authorization Header"
+            );
             return;
         }
+
         String token = authHeader.substring(7);
 
         try {
-
             boolean validAccessToken = jwtService.isAccessToken(token);
 
             if (!validAccessToken) {
@@ -85,6 +92,5 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-
     }
 }
