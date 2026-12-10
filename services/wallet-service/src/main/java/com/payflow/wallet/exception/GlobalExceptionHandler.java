@@ -70,4 +70,19 @@ public class GlobalExceptionHandler {
     }
 
 
+    @ExceptionHandler(InsufficientBalanceException.class)
+    public ResponseEntity<Map<String, Object>> handleInsufficientBalance(
+            InsufficientBalanceException ex) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "status", 409,
+                        "error", "Conflict",
+                        "code", "INSUFFICIENT_BALANCE",
+                        "message", ex.getMessage()
+                )
+        );
+    }
+
 }

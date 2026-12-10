@@ -5,6 +5,7 @@ import com.payflow.payment.controller.PaymentController;
 import com.payflow.payment.exception.PaymentNotFoundException;
 import com.payflow.payment.security.JwtAuthenticationFilter;
 import com.payflow.payment.security.JwtService;
+import com.payflow.payment.service.PaymentOrchestrator;
 import com.payflow.payment.service.PaymentService;
 import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private PaymentService paymentService;
+
+    @MockitoBean
+    private PaymentOrchestrator paymentOrchestrator;
 
     @Test
     void shouldRejectRequestWithoutJwt() throws Exception {

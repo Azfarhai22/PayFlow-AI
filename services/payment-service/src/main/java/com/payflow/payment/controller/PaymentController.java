@@ -4,8 +4,10 @@ package com.payflow.payment.controller;
 import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.dto.PaymentResponse;
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.service.PaymentOrchestrator;
 import com.payflow.payment.service.PaymentService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,21 +20,25 @@ import java.util.List;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final PaymentOrchestrator paymentOrchestrator;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(PaymentService paymentService,  PaymentOrchestrator paymentOrchestrator) {
         this.paymentService = paymentService;
+        this.paymentOrchestrator = paymentOrchestrator;
     }
 
     @PostMapping
     public ResponseEntity<PaymentResponse> createPayment(
             @AuthenticationPrincipal Long userId,
             @Valid @RequestBody PaymentRequest request,
-            @RequestHeader("Idempotency-Key") String idempotency) {
+            @RequestHeader("Idempotency-Key") String idempotency,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader){
 
-        Payment payment = paymentService.createPayment(
+        Payment payment = paymentOrchestrator.initiatePayment(
                 userId,
                 request,
-                idempotency
+                idempotency,
+                authorizationHeader
         );
 
         return ResponseEntity.status(HttpStatus.CREATED)

@@ -7,6 +7,7 @@ import com.payflow.payment.exception.GlobalExceptionHandler;
 import com.payflow.payment.exception.IdempotencyConflictException;
 import com.payflow.payment.exception.PaymentNotFoundException;
 import com.payflow.payment.security.JwtService;
+import com.payflow.payment.service.PaymentOrchestrator;
 import com.payflow.payment.service.PaymentService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,9 +27,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -49,6 +48,9 @@ class PaymentControllerTest {
 
     @MockitoBean
     private JwtService jwtService;
+
+    @MockitoBean
+    private PaymentOrchestrator paymentOrchestrator;
 
     private UsernamePasswordAuthenticationToken authenticatedUser() {
         return new UsernamePasswordAuthenticationToken(
@@ -72,14 +74,16 @@ class PaymentControllerTest {
 
     @Test
     void shouldCreatePayment() throws Exception {
-        when(paymentService.createPayment(
+        when(paymentOrchestrator.initiatePayment(
                 eq(1L),
                 any(PaymentRequest.class),
-                eq("key-123")
+                eq("key-123"),
+                eq("Bearer test-token")
         )).thenReturn(createPayment());
 
         mockMvc.perform(post("/api/v1/payments")
                         .header("Idempotency-Key", "key-123")
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -95,10 +99,11 @@ class PaymentControllerTest {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.userId").doesNotExist());
 
-        verify(paymentService).createPayment(
+        verify(paymentOrchestrator).initiatePayment(
                 eq(1L),
                 any(PaymentRequest.class),
-                eq("key-123")
+                eq("key-123"),
+                eq("Bearer test-token")
         );
     }
 
@@ -154,6 +159,7 @@ class PaymentControllerTest {
     void shouldRejectPaymentWithZeroAmount() throws Exception {
         mockMvc.perform(post("/api/v1/payments")
                         .header("Idempotency-Key", "key-123")
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -175,6 +181,7 @@ class PaymentControllerTest {
     void shouldRejectPaymentWithInvalidCurrency() throws Exception {
         mockMvc.perform(post("/api/v1/payments")
                         .header("Idempotency-Key", "key-123")
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -191,9 +198,32 @@ class PaymentControllerTest {
     }
 
     @Test
+    void shouldRejectPaymentWithMoreThanTwoDecimalPlaces() throws Exception {
+        mockMvc.perform(post("/api/v1/payments")
+                        .header("Idempotency-Key", "key-123")
+                        .header("Authorization", "Bearer test-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "amount": 100.123,
+                                    "currency": "INR",
+                                    "description": "Test payment"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(
+                        org.hamcrest.Matchers.containsString(
+                                "Amount can have maximum 2 decimal places"
+                        )
+                ));
+    }
+
+    @Test
     void shouldRejectPaymentWithoutAmount() throws Exception {
         mockMvc.perform(post("/api/v1/payments")
                         .header("Idempotency-Key", "key-123")
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -212,6 +242,7 @@ class PaymentControllerTest {
     void shouldRejectMalformedJson() throws Exception {
         mockMvc.perform(post("/api/v1/payments")
                         .header("Idempotency-Key", "key-123")
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -226,16 +257,18 @@ class PaymentControllerTest {
 
     @Test
     void shouldReturnConflictWhenIdempotencyKeyIsReused() throws Exception {
-        when(paymentService.createPayment(
+        when(paymentOrchestrator.initiatePayment(
                 eq(1L),
                 any(PaymentRequest.class),
-                eq("key-123")
+                eq("key-123"),
+                eq("Bearer test-token")
         )).thenThrow(new IdempotencyConflictException(
                 "Idempotency key already used with different request"
         ));
 
         mockMvc.perform(post("/api/v1/payments")
                         .header("Idempotency-Key", "key-123")
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -254,6 +287,7 @@ class PaymentControllerTest {
     @Test
     void shouldRejectPaymentWithoutIdempotencyKey() throws Exception {
         mockMvc.perform(post("/api/v1/payments")
+                        .header("Authorization", "Bearer test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

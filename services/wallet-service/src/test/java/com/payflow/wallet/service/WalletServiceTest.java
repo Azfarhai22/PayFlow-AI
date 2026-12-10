@@ -3,6 +3,7 @@ package com.payflow.wallet.service;
 import com.payflow.wallet.entity.TransactionType;
 import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.entity.WalletTransaction;
+import com.payflow.wallet.exception.InsufficientBalanceException;
 import com.payflow.wallet.repository.WalletRepository;
 import com.payflow.wallet.repository.WalletTransactionRepository;
 import org.junit.jupiter.api.Test;
@@ -354,15 +355,15 @@ import static org.mockito.Mockito.*;
         when(walletRepository.findByUserIdForUpdate(userId))
                 .thenReturn(Optional.of(wallet));
 
-        IllegalStateException exception = assertThrows(
-                IllegalStateException.class,
+        InsufficientBalanceException exception = assertThrows(
+                InsufficientBalanceException.class,
                 () -> walletService.debitWallet(
                         userId,
                         new BigDecimal("200.00")
                 )
         );
 
-        assertEquals("Insufficient balance", exception.getMessage());
+        assertEquals("Insufficient wallet balance", exception.getMessage());
 
         verify(walletRepository).findByUserIdForUpdate(userId);
         verify(walletRepository, never()).save(any(Wallet.class));

@@ -4,6 +4,7 @@ package com.payflow.wallet.service;
 import com.payflow.wallet.entity.TransactionType;
 import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.entity.WalletTransaction;
+import com.payflow.wallet.exception.InsufficientBalanceException;
 import com.payflow.wallet.repository.WalletRepository;
 import com.payflow.wallet.repository.WalletTransactionRepository;
 import org.springframework.data.domain.Page;
@@ -147,7 +148,7 @@ public class WalletService {
         }
 
         if (wallet.getBalance().compareTo(amount) < 0) {
-            throw new IllegalStateException("Insufficient balance");
+            throw new InsufficientBalanceException("Insufficient wallet balance");
         }
 
         wallet.setBalance(wallet.getBalance().subtract(amount));
