@@ -24,7 +24,6 @@ class PaymentOrchestratorTest {
     private static final Long USER_ID = 1L;
     private static final String PAYMENT_REFERENCE = "PAY-123";
     private static final String IDEMPOTENCY_KEY = "client-key-123";
-    private static final String AUTHORIZATION = "Bearer test-token";
 
     private final PaymentRequest request = new PaymentRequest(
             new BigDecimal("500.00"),
@@ -64,8 +63,7 @@ class PaymentOrchestratorTest {
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID,
                 request,
-                IDEMPOTENCY_KEY,
-                AUTHORIZATION
+                IDEMPOTENCY_KEY
         );
 
         verify(paymentService).updatePaymentStatus(
@@ -77,7 +75,6 @@ class PaymentOrchestratorTest {
                 USER_ID,
                 new BigDecimal("500.00"),
                 "INR",
-                AUTHORIZATION,
                 PAYMENT_REFERENCE
         );
 
@@ -108,15 +105,13 @@ class PaymentOrchestratorTest {
                         USER_ID,
                         new BigDecimal("500.00"),
                         "INR",
-                        AUTHORIZATION,
                         PAYMENT_REFERENCE
                 );
 
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID,
                 request,
-                IDEMPOTENCY_KEY,
-                AUTHORIZATION
+                IDEMPOTENCY_KEY
         );
 
         verify(paymentService).updatePaymentStatus(
@@ -146,15 +141,13 @@ class PaymentOrchestratorTest {
                         USER_ID,
                         new BigDecimal("500.00"),
                         "INR",
-                        AUTHORIZATION,
                         PAYMENT_REFERENCE
                 );
 
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID,
                 request,
-                IDEMPOTENCY_KEY,
-                AUTHORIZATION
+                IDEMPOTENCY_KEY
         );
 
         verify(paymentService).updatePaymentStatus(
@@ -186,8 +179,7 @@ class PaymentOrchestratorTest {
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID,
                 request,
-                IDEMPOTENCY_KEY,
-                AUTHORIZATION
+                IDEMPOTENCY_KEY
         );
 
         verifyNoInteractions(walletClient);
@@ -216,15 +208,13 @@ class PaymentOrchestratorTest {
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID,
                 request,
-                IDEMPOTENCY_KEY,
-                AUTHORIZATION
+                IDEMPOTENCY_KEY
         );
 
         verify(walletClient).debit(
                 USER_ID,
                 new BigDecimal("500.00"),
                 "INR",
-                AUTHORIZATION,
                 PAYMENT_REFERENCE
         );
 
@@ -252,4 +242,3 @@ class PaymentOrchestratorTest {
         return payment;
     }
 }
-

@@ -2,6 +2,7 @@ package com.payflow.payment.client;
 
 import com.payflow.payment.exception.WalletDebitRejectedException;
 import com.payflow.payment.exception.WalletOutcomeUnknownException;
+import com.payflow.payment.security.ServiceTokenService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
@@ -17,29 +18,42 @@ public class WalletClient {
 
     private final RestClient walletRestClient;
     private final ObjectMapper objectMapper;
+    private final ServiceTokenService serviceTokenService;
 
     public WalletClient(
             RestClient walletRestClient,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ServiceTokenService serviceTokenService
+    ) {
         this.walletRestClient = walletRestClient;
         this.objectMapper = objectMapper;
+        this.serviceTokenService = serviceTokenService;
     }
 
     public void debit(
             Long userId,
             BigDecimal amount,
             String currency,
-            String authorizationHeader,
             String paymentReference
     ) {
         try {
+            String serviceToken = serviceTokenService.generateWalletDebitToken(
+                    userId,
+                    paymentReference,
+                    amount,
+                    currency
+            );
+
             walletRestClient.post()
                     .uri(uriBuilder -> uriBuilder
-                            .path("/api/v1/wallets/{userId}/debit")
+                            .path("/internal/v1/wallets/{userId}/debit")
                             .queryParam("amount", amount)
                             .queryParam("currency", currency)
                             .build(userId))
-                    .header(HttpHeaders.AUTHORIZATION, authorizationHeader)
+                    .header(
+                            HttpHeaders.AUTHORIZATION,
+                            "Bearer " + serviceToken
+                    )
                     .header("Idempotency-Key", paymentReference)
                     .retrieve()
                     .toBodilessEntity();

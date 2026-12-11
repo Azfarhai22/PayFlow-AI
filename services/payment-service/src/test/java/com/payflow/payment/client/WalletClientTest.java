@@ -2,6 +2,7 @@ package com.payflow.payment.client;
 
 import com.payflow.payment.exception.WalletDebitRejectedException;
 import com.payflow.payment.exception.WalletOutcomeUnknownException;
+import com.payflow.payment.security.ServiceTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -14,23 +15,21 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 class WalletClientTest {
 
     private static final Long USER_ID = 1L;
     private static final BigDecimal AMOUNT = new BigDecimal("500.00");
     private static final String CURRENCY = "INR";
-    private static final String AUTHORIZATION = "Bearer test-token";
     private static final String PAYMENT_REFERENCE = "PAY-123";
+    private static final String SERVICE_TOKEN = "service-token";
 
     private MockRestServiceServer mockServer;
     private WalletClient walletClient;
+    private ServiceTokenService serviceTokenService;
 
     @BeforeEach
     void setUp() {
@@ -38,19 +37,30 @@ class WalletClientTest {
                 .baseUrl("http://localhost:8082");
 
         mockServer = MockRestServiceServer.bindTo(builder).build();
+
+        serviceTokenService = org.mockito.Mockito.mock(ServiceTokenService.class);
+
+        when(serviceTokenService.generateWalletDebitToken(
+                USER_ID,
+                PAYMENT_REFERENCE,
+                AMOUNT,
+                CURRENCY
+        )).thenReturn(SERVICE_TOKEN);
+
         walletClient = new WalletClient(
                 builder.build(),
-                new tools.jackson.databind.ObjectMapper()
+                new tools.jackson.databind.ObjectMapper(),
+                serviceTokenService
         );
     }
 
     @Test
     void shouldSendCorrectWalletDebitRequest() {
         mockServer.expect(requestTo(
-                        "http://localhost:8082/api/v1/wallets/1/debit?amount=500.00&currency=INR"
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", AUTHORIZATION))
+                .andExpect(header("Authorization", "Bearer " + SERVICE_TOKEN))
                 .andExpect(header("Idempotency-Key", PAYMENT_REFERENCE))
                 .andRespond(withSuccess());
 
@@ -58,7 +68,6 @@ class WalletClientTest {
                 USER_ID,
                 AMOUNT,
                 CURRENCY,
-                AUTHORIZATION,
                 PAYMENT_REFERENCE
         ));
 
@@ -68,7 +77,7 @@ class WalletClientTest {
     @Test
     void shouldRejectDebitWhenWalletReturnsBadRequest() {
         mockServer.expect(requestTo(
-                        "http://localhost:8082/api/v1/wallets/1/debit?amount=500.00&currency=INR"
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                         .body("{\"status\":400,\"message\":\"Invalid currency\"}"));
@@ -76,7 +85,7 @@ class WalletClientTest {
         assertThrows(
                 WalletDebitRejectedException.class,
                 () -> walletClient.debit(
-                        USER_ID, AMOUNT, CURRENCY, AUTHORIZATION, PAYMENT_REFERENCE
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
                 )
         );
 
@@ -86,7 +95,7 @@ class WalletClientTest {
     @Test
     void shouldRejectDebitWhenBalanceIsInsufficient() {
         mockServer.expect(requestTo(
-                        "http://localhost:8082/api/v1/wallets/1/debit?amount=500.00&currency=INR"
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
                 .andRespond(withStatus(HttpStatus.CONFLICT)
                         .body("{\"status\":409,\"code\":\"INSUFFICIENT_BALANCE\",\"message\":\"Insufficient wallet balance\"}"));
@@ -94,7 +103,7 @@ class WalletClientTest {
         assertThrows(
                 WalletDebitRejectedException.class,
                 () -> walletClient.debit(
-                        USER_ID, AMOUNT, CURRENCY, AUTHORIZATION, PAYMENT_REFERENCE
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
                 )
         );
 
@@ -104,7 +113,7 @@ class WalletClientTest {
     @Test
     void shouldKeepOutcomeUnknownWhenWalletIsStillProcessing() {
         mockServer.expect(requestTo(
-                        "http://localhost:8082/api/v1/wallets/1/debit?amount=500.00&currency=INR"
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
                 .andRespond(withStatus(HttpStatus.CONFLICT)
                         .body("{\"status\":409,\"message\":\"Request is still being processed\"}"));
@@ -112,7 +121,7 @@ class WalletClientTest {
         assertThrows(
                 WalletOutcomeUnknownException.class,
                 () -> walletClient.debit(
-                        USER_ID, AMOUNT, CURRENCY, AUTHORIZATION, PAYMENT_REFERENCE
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
                 )
         );
 
@@ -122,7 +131,7 @@ class WalletClientTest {
     @Test
     void shouldKeepOutcomeUnknownWhenWalletReturnsServerError() {
         mockServer.expect(requestTo(
-                        "http://localhost:8082/api/v1/wallets/1/debit?amount=500.00&currency=INR"
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
                         .body("{\"message\":\"Unexpected error\"}"));
@@ -130,7 +139,7 @@ class WalletClientTest {
         assertThrows(
                 WalletOutcomeUnknownException.class,
                 () -> walletClient.debit(
-                        USER_ID, AMOUNT, CURRENCY, AUTHORIZATION, PAYMENT_REFERENCE
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
                 )
         );
 
@@ -140,7 +149,7 @@ class WalletClientTest {
     @Test
     void shouldKeepOutcomeUnknownWhenConnectionFails() {
         mockServer.expect(requestTo(
-                        "http://localhost:8082/api/v1/wallets/1/debit?amount=500.00&currency=INR"
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
                 .andRespond(withException(
                         new IOException("Connection timed out")
@@ -149,18 +158,17 @@ class WalletClientTest {
         assertThrows(
                 WalletOutcomeUnknownException.class,
                 () -> walletClient.debit(
-                        USER_ID, AMOUNT, CURRENCY, AUTHORIZATION, PAYMENT_REFERENCE
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
                 )
         );
 
         mockServer.verify();
     }
 
-
     @Test
     void shouldKeepOutcomeUnknownWhenConflictHasNoKnownErrorCode() {
         mockServer.expect(requestTo(
-                        "http://localhost:8082/api/v1/wallets/1/debit?amount=500.00&currency=INR"
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
                 .andRespond(withStatus(HttpStatus.CONFLICT)
                         .body("{\"status\":409,\"message\":\"Request is still being processed\"}"));
@@ -168,11 +176,10 @@ class WalletClientTest {
         assertThrows(
                 WalletOutcomeUnknownException.class,
                 () -> walletClient.debit(
-                        USER_ID, AMOUNT, CURRENCY, AUTHORIZATION, PAYMENT_REFERENCE
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
                 )
         );
 
         mockServer.verify();
     }
-
 }

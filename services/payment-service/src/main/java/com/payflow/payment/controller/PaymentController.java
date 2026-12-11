@@ -7,7 +7,6 @@ import com.payflow.payment.entity.Payment;
 import com.payflow.payment.service.PaymentOrchestrator;
 import com.payflow.payment.service.PaymentService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,7 +21,10 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final PaymentOrchestrator paymentOrchestrator;
 
-    public PaymentController(PaymentService paymentService,  PaymentOrchestrator paymentOrchestrator) {
+    public PaymentController(
+            PaymentService paymentService,
+            PaymentOrchestrator paymentOrchestrator
+    ) {
         this.paymentService = paymentService;
         this.paymentOrchestrator = paymentOrchestrator;
     }
@@ -31,14 +33,12 @@ public class PaymentController {
     public ResponseEntity<PaymentResponse> createPayment(
             @AuthenticationPrincipal Long userId,
             @Valid @RequestBody PaymentRequest request,
-            @RequestHeader("Idempotency-Key") String idempotency,
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader){
-
+            @RequestHeader("Idempotency-Key") String idempotency
+    ) {
         Payment payment = paymentOrchestrator.initiatePayment(
                 userId,
                 request,
-                idempotency,
-                authorizationHeader
+                idempotency
         );
 
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -48,19 +48,22 @@ public class PaymentController {
     @GetMapping("/{paymentReference}")
     public ResponseEntity<PaymentResponse> getPayment(
             @AuthenticationPrincipal Long userId,
-            @PathVariable String paymentReference) {
-
+            @PathVariable String paymentReference
+    ) {
         return ResponseEntity.ok(
                 PaymentResponse.from(
-                        paymentService.getPaymentByReference(paymentReference, userId)
+                        paymentService.getPaymentByReference(
+                                paymentReference,
+                                userId
+                        )
                 )
         );
     }
 
     @GetMapping("/user")
     public ResponseEntity<List<PaymentResponse>> getUserPayments(
-            @AuthenticationPrincipal Long userId) {
-
+            @AuthenticationPrincipal Long userId
+    ) {
         List<PaymentResponse> payments = paymentService.getUserPayments(userId)
                 .stream()
                 .map(PaymentResponse::from)

@@ -1,3 +1,4 @@
+
 package com.payflow.payment.service;
 
 import com.payflow.payment.client.WalletClient;
@@ -25,8 +26,7 @@ public class PaymentOrchestrator {
     public Payment initiatePayment(
             Long userId,
             PaymentRequest request,
-            String idempotencyKey,
-            String authorizationHeader
+            String idempotencyKey
     ) {
         Payment payment = paymentService.createPayment(
                 userId,
@@ -51,7 +51,6 @@ public class PaymentOrchestrator {
                     userId,
                     payment.getAmount(),
                     payment.getCurrency(),
-                    authorizationHeader,
                     payment.getPaymentReference()
             );
 
