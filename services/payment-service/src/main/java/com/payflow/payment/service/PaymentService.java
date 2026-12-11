@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -137,5 +138,118 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public List<Payment> getUserPayments(Long userId) {
         return paymentRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> findRecoveryCandidates() {
+        return paymentRepository.findRecoveryCandidates(
+                LocalDateTime.now()
+        );
+    }
+
+    @Transactional
+    public boolean claimPaymentForRecovery(
+            String paymentReference,
+            String workerId
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+
+        int claimed = paymentRepository.claimForRecovery(
+                paymentReference,
+                workerId,
+                now,
+                now.plusSeconds(30)
+        );
+
+        return claimed == 1;
+    }
+
+    @Transactional(readOnly = true)
+    public Payment getClaimedPaymentForRecovery(
+            String paymentReference,
+            String workerId
+    ) {
+        Payment payment = paymentRepository
+                .findByPaymentReference(paymentReference)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
+
+        if (payment.getStatus() != PaymentStatus.PROCESSING
+                || !workerId.equals(payment.getRecoveryLeaseOwner())) {
+            throw new IllegalStateException(
+                    "Payment is not claimed by this recovery worker"
+            );
+        }
+
+        return payment;
+    }
+
+    @Transactional
+    public void completeRecovery(
+            String paymentReference,
+            String workerId,
+            PaymentStatus nextStatus
+    ) {
+        Payment payment = paymentRepository
+                .findWithOptimisticLockByPaymentReference(paymentReference)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
+
+        verifyRecoveryLease(payment, workerId);
+
+        payment.transitionTo(nextStatus);
+        paymentRepository.save(payment);
+    }
+
+    @Transactional
+    public void rescheduleRecovery(
+            String paymentReference,
+            String workerId,
+            String errorMessage
+    ) {
+        Payment payment = paymentRepository
+                .findWithOptimisticLockByPaymentReference(paymentReference)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
+
+        verifyRecoveryLease(payment, workerId);
+
+        int attempts = payment.getRecoveryAttempts() + 1;
+        payment.setRecoveryAttempts(attempts);
+
+        payment.setLastRecoveryError(
+                errorMessage == null
+                        ? "Unknown recovery error"
+                        : errorMessage.substring(
+                        0,
+                        Math.min(errorMessage.length(), 500)
+                )
+        );
+
+        if (attempts >= 2) {
+            payment.transitionTo(PaymentStatus.REQUIRES_RECONCILIATION);
+            paymentRepository.save(payment);
+            return;
+        }
+
+        long delaySeconds = Math.min(
+                300,
+                30L * (1L << Math.min(attempts, 4))
+        );
+
+        payment.setNextRecoveryAt(
+                LocalDateTime.now().plusSeconds(delaySeconds)
+        );
+
+        payment.setRecoveryLeaseOwner(null);
+        payment.setRecoveryLeaseUntil(null);
+
+        paymentRepository.save(payment);
+    }
+
+    private void verifyRecoveryLease(Payment payment, String workerId) {
+        if (payment.getStatus() != PaymentStatus.PROCESSING
+                || !workerId.equals(payment.getRecoveryLeaseOwner())) {
+            throw new IllegalStateException(
+                    "Recovery lease is no longer owned by this worker"
+            );
+        }
     }
 }

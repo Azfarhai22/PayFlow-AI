@@ -300,4 +300,78 @@ class PaymentServiceTest {
 
         verifyNoInteractions(paymentRepository);
     }
+
+
+    @Test
+    void shouldScheduleRetryAfterFirstRecoveryAttempt() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setRecoveryLeaseOwner("worker-1");
+        payment.setRecoveryAttempts(0);
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        paymentService.rescheduleRecovery(
+                "PAY-123",
+                "worker-1",
+                "Wallet timeout"
+        );
+
+        assertEquals(1, payment.getRecoveryAttempts());
+        assertEquals(PaymentStatus.PROCESSING, payment.getStatus());
+        assertNotNull(payment.getNextRecoveryAt());
+        assertEquals("Wallet timeout", payment.getLastRecoveryError());
+        assertNull(payment.getRecoveryLeaseOwner());
+
+        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void shouldRequireReconciliationAfterSecondRecoveryAttempt() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setRecoveryLeaseOwner("worker-1");
+        payment.setRecoveryAttempts(1);
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        paymentService.rescheduleRecovery(
+                "PAY-123",
+                "worker-1",
+                "Wallet timeout"
+        );
+
+        assertEquals(2, payment.getRecoveryAttempts());
+        assertEquals(
+                PaymentStatus.REQUIRES_RECONCILIATION,
+                payment.getStatus()
+        );
+        assertEquals("Wallet timeout", payment.getLastRecoveryError());
+        assertNull(payment.getNextRecoveryAt());
+        assertNull(payment.getRecoveryLeaseOwner());
+
+        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void shouldRejectRecoveryWhenWorkerDoesNotOwnLease() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setRecoveryLeaseOwner("worker-2");
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.rescheduleRecovery(
+                        "PAY-123",
+                        "worker-1",
+                        "Wallet timeout"
+                )
+        );
+
+        assertEquals(0, payment.getRecoveryAttempts());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
 }

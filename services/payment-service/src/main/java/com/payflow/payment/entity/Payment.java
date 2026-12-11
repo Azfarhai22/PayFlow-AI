@@ -32,7 +32,7 @@ public class Payment {
     private String currency;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 40)
     private PaymentStatus status;
 
     @Version
@@ -46,6 +46,21 @@ public class Payment {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "recovery_attempts", nullable = false)
+    private Integer recoveryAttempts = 0;
+
+    @Column(name = "next_recovery_at")
+    private LocalDateTime nextRecoveryAt;
+
+    @Column(name = "recovery_lease_owner", length = 100)
+    private String recoveryLeaseOwner;
+
+    @Column(name = "recovery_lease_until")
+    private LocalDateTime recoveryLeaseUntil;
+
+    @Column(name = "last_recovery_error", length = 500)
+    private String lastRecoveryError;
 
     @PrePersist
     protected void onCreate() {
@@ -104,21 +119,71 @@ public class Payment {
         this.status = status;
     }
 
-    public void transitionTo(PaymentStatus nextStatus) {
-        boolean validTransition = switch (status) {
-            case PENDING -> nextStatus == PaymentStatus.PROCESSING;
-            case PROCESSING -> nextStatus == PaymentStatus.SUCCESS
-                    || nextStatus == PaymentStatus.FAILED;
-            case SUCCESS, FAILED -> false;
-        };
+    public Integer getRecoveryAttempts() {
+        return recoveryAttempts;
+    }
 
-        if (!validTransition) {
-            throw new IllegalStateException(
-                    "Invalid payment status transition: " + status + " to " + nextStatus
-            );
+    public void setRecoveryAttempts(Integer recoveryAttempts) {
+        this.recoveryAttempts = recoveryAttempts;
+    }
+
+    public LocalDateTime getNextRecoveryAt() {
+        return nextRecoveryAt;
+    }
+
+    public void setNextRecoveryAt(LocalDateTime nextRecoveryAt) {
+        this.nextRecoveryAt = nextRecoveryAt;
+    }
+
+    public String getRecoveryLeaseOwner() {
+        return recoveryLeaseOwner;
+    }
+
+    public void setRecoveryLeaseOwner(String recoveryLeaseOwner) {
+        this.recoveryLeaseOwner = recoveryLeaseOwner;
+    }
+
+    public LocalDateTime getRecoveryLeaseUntil() {
+        return recoveryLeaseUntil;
+    }
+
+    public void setRecoveryLeaseUntil(LocalDateTime recoveryLeaseUntil) {
+        this.recoveryLeaseUntil = recoveryLeaseUntil;
+    }
+
+    public String getLastRecoveryError() {
+        return lastRecoveryError;
+    }
+
+    public void setLastRecoveryError(String lastRecoveryError) {
+        this.lastRecoveryError = lastRecoveryError;
+    }
+
+    public void transitionTo(PaymentStatus nextStatus) {
+        if (this.status == PaymentStatus.PENDING
+                && nextStatus == PaymentStatus.PROCESSING) {
+
+            this.status = nextStatus;
+            this.nextRecoveryAt = LocalDateTime.now().plusMinutes(2);
+            return;
         }
 
-        this.status = nextStatus;
+        if (this.status == PaymentStatus.PROCESSING
+                && (nextStatus == PaymentStatus.SUCCESS
+                || nextStatus == PaymentStatus.FAILED
+                || nextStatus == PaymentStatus.REQUIRES_RECONCILIATION)) {
+
+            this.status = nextStatus;
+            this.nextRecoveryAt = null;
+            this.recoveryLeaseOwner = null;
+            this.recoveryLeaseUntil = null;
+            return;
+        }
+
+        throw new IllegalStateException(
+                "Invalid payment status transition: "
+                        + this.status + " -> " + nextStatus
+        );
     }
 
     public String getDescription() {

@@ -26,6 +26,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -381,4 +382,125 @@ class PaymentIdempotencyIntegrationTest {
 
         assertEquals(PaymentStatus.PROCESSING, finalPayment.getStatus());
     }
+
+
+    @Test
+    void shouldAllowOnlyOneWorkerToClaimPaymentConcurrently() throws Exception {
+        Payment payment = createEligibleProcessingPayment("claim-concurrent");
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Callable<Boolean> claimTask = () -> {
+                ready.countDown();
+
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Start signal timed out");
+                }
+
+                return paymentService.claimPaymentForRecovery(
+                        payment.getPaymentReference(),
+                        Thread.currentThread().getName()
+                );
+            };
+
+            Future<Boolean> first = executor.submit(claimTask);
+            Future<Boolean> second = executor.submit(claimTask);
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            boolean firstResult = first.get(30, TimeUnit.SECONDS);
+            boolean secondResult = second.get(30, TimeUnit.SECONDS);
+
+            assertNotEquals(firstResult, secondResult);
+        }
+
+        Payment claimed = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        assertNotNull(claimed.getRecoveryLeaseOwner());
+        assertNotNull(claimed.getRecoveryLeaseUntil());
+    }
+
+    @Test
+    void shouldAllowAnotherWorkerToClaimAfterLeaseExpires() {
+        Payment payment = createEligibleProcessingPayment("claim-expired");
+
+        payment.setRecoveryLeaseOwner("old-worker");
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().minusSeconds(10));
+        paymentRepository.saveAndFlush(payment);
+
+        boolean claimed = paymentService.claimPaymentForRecovery(
+                payment.getPaymentReference(),
+                "new-worker"
+        );
+
+        assertTrue(claimed);
+
+        Payment updated = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals("new-worker", updated.getRecoveryLeaseOwner());
+    }
+
+    @Test
+    void shouldNotClaimPaymentRequiringReconciliation() {
+        Payment payment = createEligibleProcessingPayment("claim-reconciliation");
+
+        paymentService.updatePaymentStatus(
+                payment.getPaymentReference(),
+                PaymentStatus.REQUIRES_RECONCILIATION
+        );
+
+        boolean claimed = paymentService.claimPaymentForRecovery(
+                payment.getPaymentReference(),
+                "worker-1"
+        );
+
+        assertFalse(claimed);
+
+        Payment updated = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals(
+                PaymentStatus.REQUIRES_RECONCILIATION,
+                updated.getStatus()
+        );
+        assertNull(updated.getRecoveryLeaseOwner());
+    }
+
+    private Payment createEligibleProcessingPayment(String idempotencyKey) {
+        PaymentRequest request = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Recovery integration test"
+        );
+
+        Payment payment = paymentService.createPayment(
+                1L,
+                request,
+                idempotencyKey
+        );
+
+        paymentService.updatePaymentStatus(
+                payment.getPaymentReference(),
+                PaymentStatus.PROCESSING
+        );
+
+        Payment processingPayment = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        processingPayment.setNextRecoveryAt(
+                LocalDateTime.now().minusSeconds(10)
+        );
+
+        return paymentRepository.saveAndFlush(processingPayment);
+    }
+
 }

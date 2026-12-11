@@ -1,0 +1,136 @@
+package com.payflow.payment.service;
+
+import com.payflow.payment.client.WalletClient;
+import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentStatus;
+import com.payflow.payment.exception.WalletDebitRejectedException;
+import com.payflow.payment.exception.WalletOutcomeUnknownException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class PaymentRecoveryWorkerTest {
+
+    @Mock
+    private PaymentService paymentService;
+
+    @Mock
+    private WalletClient walletClient;
+
+    @InjectMocks
+    private PaymentRecoveryWorker recoveryWorker;
+
+    private Payment payment;
+
+    @BeforeEach
+    void setUp() {
+        payment = new Payment();
+        payment.setPaymentReference("PAY-TEST-001");
+        payment.setUserId(101L);
+        payment.setAmount(new BigDecimal("100.00"));
+        payment.setCurrency("INR");
+        payment.setStatus(PaymentStatus.PROCESSING);
+    }
+
+    @Test
+    void shouldMarkPaymentSuccessfulWhenWalletDebitSucceeds() {
+        prepareClaimedPayment();
+
+        recoveryWorker.recoverPayments();
+
+        verify(walletClient).debit(
+                101L,
+                new BigDecimal("100.00"),
+                "INR",
+                "PAY-TEST-001"
+        );
+
+        verify(paymentService).completeRecovery(
+                eq("PAY-TEST-001"),
+                anyString(),
+                eq(PaymentStatus.SUCCESS)
+        );
+    }
+
+    @Test
+    void shouldMarkPaymentFailedWhenWalletRejectsDebit() {
+        prepareClaimedPayment();
+
+        doThrow(new WalletDebitRejectedException("Insufficient balance"))
+                .when(walletClient)
+                .debit(anyLong(), any(), anyString(), anyString());
+
+        recoveryWorker.recoverPayments();
+
+        verify(paymentService).completeRecovery(
+                eq("PAY-TEST-001"),
+                anyString(),
+                eq(PaymentStatus.FAILED)
+        );
+
+        verify(paymentService, never())
+                .rescheduleRecovery(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void shouldReschedulePaymentWhenWalletOutcomeIsUnknown() {
+        prepareClaimedPayment();
+
+        doThrow(new WalletOutcomeUnknownException("Wallet timeout"))
+                .when(walletClient)
+                .debit(anyLong(), any(), anyString(), anyString());
+
+        recoveryWorker.recoverPayments();
+
+        verify(paymentService).rescheduleRecovery(
+                eq("PAY-TEST-001"),
+                anyString(),
+                eq("Wallet timeout")
+        );
+
+        verify(paymentService, never())
+                .completeRecovery(anyString(), anyString(), any());
+    }
+
+    @Test
+    void shouldNotProcessPaymentWhenClaimFails() {
+        when(paymentService.findRecoveryCandidates())
+                .thenReturn(List.of("PAY-TEST-001"));
+
+        when(paymentService.claimPaymentForRecovery(
+                eq("PAY-TEST-001"),
+                anyString()
+        )).thenReturn(false);
+
+        recoveryWorker.recoverPayments();
+
+        verify(paymentService, never())
+                .getClaimedPaymentForRecovery(anyString(), anyString());
+
+        verifyNoInteractions(walletClient);
+    }
+
+    private void prepareClaimedPayment() {
+        when(paymentService.findRecoveryCandidates())
+                .thenReturn(List.of("PAY-TEST-001"));
+
+        when(paymentService.claimPaymentForRecovery(
+                eq("PAY-TEST-001"),
+                anyString()
+        )).thenReturn(true);
+
+        when(paymentService.getClaimedPaymentForRecovery(
+                eq("PAY-TEST-001"),
+                anyString()
+        )).thenReturn(payment);
+    }
+}
