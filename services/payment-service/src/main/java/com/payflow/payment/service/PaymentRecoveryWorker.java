@@ -5,6 +5,8 @@ import com.payflow.payment.client.WalletClient;
 import com.payflow.payment.entity.Payment;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.WalletDebitRejectedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +17,8 @@ public class PaymentRecoveryWorker {
 
     private final PaymentService paymentService;
     private final WalletClient walletClient;
+    private static final Logger log =
+            LoggerFactory.getLogger(PaymentRecoveryWorker.class);
 
     public PaymentRecoveryWorker(
             PaymentService paymentService,
@@ -24,28 +28,51 @@ public class PaymentRecoveryWorker {
         this.walletClient = walletClient;
     }
 
+
+
     @Scheduled(fixedDelay = 15000)
     public void recoverPayments() {
-        String workerId = UUID.randomUUID().toString();
+        log.info("Payment recovery scheduler started");
 
-        var candidates = paymentService.findRecoveryCandidates();
+        try {
+            var candidates = paymentService.findRecoveryCandidates();
 
-        for (String paymentReference : candidates) {
-            try {
-                boolean claimed = paymentService.claimPaymentForRecovery(
-                        paymentReference,
-                        workerId
-                );
-
-                if (claimed) {
-                    processPayment(paymentReference, workerId);
-                }
-
-            } catch (RuntimeException exception) {
-                // Lease expiry allows another worker to retry if processing fails.
+            if (candidates == null) {
+                return;
             }
+
+            String workerId = UUID.randomUUID().toString();
+
+            for (String paymentReference : candidates) {
+                try {
+                    boolean claimed = paymentService.claimPaymentForRecovery(
+                            paymentReference,
+                            workerId
+                    );
+
+                    if (claimed) {
+                        processPayment(paymentReference, workerId);
+                    }
+
+                } catch (RuntimeException exception) {
+                    log.error(
+                            "Payment recovery failed for reference: {}",
+                            paymentReference,
+                            exception
+                    );
+                }
+            }
+
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Payment recovery scheduler execution failed. " +
+                            "Next execution will continue as scheduled.",
+                    exception
+            );
         }
     }
+
+
 
     private void processPayment(
             String paymentReference,
@@ -73,6 +100,12 @@ public class PaymentRecoveryWorker {
             return;
 
         } catch (RuntimeException exception) {
+            log.warn(
+                    "Wallet outcome unknown for payment: {}. Scheduling recovery.",
+                    paymentReference,
+                    exception
+            );
+
             paymentService.rescheduleRecovery(
                     paymentReference,
                     workerId,

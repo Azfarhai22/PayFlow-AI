@@ -503,4 +503,79 @@ class PaymentIdempotencyIntegrationTest {
         return paymentRepository.saveAndFlush(processingPayment);
     }
 
+    @Test
+    void shouldRecoverPaymentAfterPreviousWorkerLeaseExpires() {
+        Payment payment = createEligibleProcessingPayment("crash-recovery");
+
+        boolean firstClaim = paymentService.claimPaymentForRecovery(
+                payment.getPaymentReference(),
+                "worker-A"
+        );
+
+        assertTrue(firstClaim);
+
+        Payment claimedByFirstWorker = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals("worker-A", claimedByFirstWorker.getRecoveryLeaseOwner());
+
+        claimedByFirstWorker.setRecoveryLeaseUntil(
+                LocalDateTime.now().minusSeconds(10)
+        );
+
+        paymentRepository.saveAndFlush(claimedByFirstWorker);
+
+        boolean secondClaim = paymentService.claimPaymentForRecovery(
+                payment.getPaymentReference(),
+                "worker-B"
+        );
+
+        assertTrue(secondClaim);
+
+        Payment recoveredPayment = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals("worker-B", recoveredPayment.getRecoveryLeaseOwner());
+        assertEquals(PaymentStatus.PROCESSING, recoveredPayment.getStatus());
+    }
+
+    @Test
+    void shouldRecoverPersistedPaymentAfterWorkerRestart() {
+        Payment payment = createEligibleProcessingPayment("restart-recovery");
+
+        assertTrue(
+                paymentService.claimPaymentForRecovery(
+                        payment.getPaymentReference(),
+                        "worker-before-restart"
+                )
+        );
+
+        Payment persistedPayment = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals(PaymentStatus.PROCESSING, persistedPayment.getStatus());
+
+        persistedPayment.setRecoveryLeaseUntil(
+                LocalDateTime.now().minusSeconds(10)
+        );
+
+        paymentRepository.saveAndFlush(persistedPayment);
+
+        boolean recovered = paymentService.claimPaymentForRecovery(
+                payment.getPaymentReference(),
+                "worker-after-restart"
+        );
+
+        assertTrue(recovered);
+
+        Payment recoveredPayment = paymentRepository
+                .findByPaymentReference(payment.getPaymentReference())
+                .orElseThrow();
+
+        assertEquals("worker-after-restart", recoveredPayment.getRecoveryLeaseOwner());
+        assertEquals(PaymentStatus.PROCESSING, recoveredPayment.getStatus());
+    }
 }
