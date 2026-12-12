@@ -430,4 +430,453 @@ class IdempotencyServiceIntegrationTest {
         );
     }
 
+    @Test
+    void duplicateDebitRequest_returnsStoredWalletResponse() {
+
+        Long userId = 203L;
+        String idempotencyKey = "wallet-response-test-001";
+        BigDecimal amount = new BigDecimal("200.00");
+
+        walletRepository.saveAndFlush(
+                new Wallet(userId, new BigDecimal("1000.00"), "INR")
+        );
+
+        String requestHash = idempotencyService.generateRequestHash(
+                "DEBIT",
+                userId,
+                amount,
+                "INR"
+        );
+
+        AtomicInteger executionCount = new AtomicInteger(0);
+
+        Wallet firstResponse = idempotencyService.executeIdempotently(
+                userId,
+                idempotencyKey,
+                requestHash,
+                () -> {
+                    executionCount.incrementAndGet();
+                    return walletService.debitWallet(userId, amount);
+                },
+                Wallet.class
+        );
+
+        Wallet retryResponse = idempotencyService.executeIdempotently(
+                userId,
+                idempotencyKey,
+                requestHash,
+                () -> {
+                    executionCount.incrementAndGet();
+                    return walletService.debitWallet(userId, amount);
+                },
+                Wallet.class
+        );
+
+        assertEquals(1, executionCount.get());
+
+        assertEquals(firstResponse.getId(), retryResponse.getId());
+        assertEquals(firstResponse.getUserId(), retryResponse.getUserId());
+
+        assertEquals(
+                0,
+                firstResponse.getBalance().compareTo(retryResponse.getBalance())
+        );
+
+        assertEquals("INR", retryResponse.getCurrency());
+    }
+
+    @Test
+    void concurrentDuplicateDebitRequests_executeDebitOnlyOnce() throws Exception {
+
+        Long userId = 304L;
+        String idempotencyKey = "concurrent-debit-test-001";
+        BigDecimal amount = new BigDecimal("200.00");
+
+        walletRepository.saveAndFlush(
+                new Wallet(userId, new BigDecimal("1000.00"), "INR")
+        );
+
+        String requestHash = idempotencyService.generateRequestHash(
+                "DEBIT",
+                userId,
+                amount,
+                "INR"
+        );
+
+        int requestCount = 10;
+        AtomicInteger executionCount = new AtomicInteger(0);
+
+        ExecutorService executor = Executors.newFixedThreadPool(requestCount);
+        CountDownLatch ready = new CountDownLatch(requestCount);
+        CountDownLatch start = new CountDownLatch(1);
+
+        List<Future<Wallet>> futures = new ArrayList<>();
+
+        try {
+            for (int i = 0; i < requestCount; i++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+
+                    return idempotencyService.executeIdempotently(
+                            userId,
+                            idempotencyKey,
+                            requestHash,
+                            () -> {
+                                executionCount.incrementAndGet();
+                                return walletService.debitWallet(
+                                        userId, amount
+                                );
+                            },
+                            Wallet.class
+                    );
+                }));
+            }
+
+            assertEquals(true, ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            for (Future<Wallet> future : futures) {
+                Wallet response = future.get(30, TimeUnit.SECONDS);
+
+                assertEquals(
+                        0,
+                        new BigDecimal("800.00")
+                                .compareTo(response.getBalance())
+                );
+            }
+
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Wallet updatedWallet = walletRepository.findByUserId(userId)
+                .orElseThrow();
+
+        var transactions = walletTransactionRepository.findByUserId(
+                userId,
+                PageRequest.of(0, 20)
+        );
+
+        assertEquals(1, executionCount.get());
+
+        assertEquals(
+                0,
+                new BigDecimal("800.00")
+                        .compareTo(updatedWallet.getBalance())
+        );
+
+        assertEquals(1, transactions.getTotalElements());
+    }
+
+
+    @Test
+    void failedOperation_rollsBackAndSameKeyCanBeRetried() {
+
+        Long userId = 305L;
+        String idempotencyKey = "rollback-debit-test-001";
+        BigDecimal amount = new BigDecimal("200.00");
+
+        walletRepository.saveAndFlush(
+                new Wallet(userId, new BigDecimal("1000.00"), "INR")
+        );
+
+        String requestHash = idempotencyService.generateRequestHash(
+                "DEBIT", userId, amount, "INR"
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> idempotencyService.executeIdempotently(
+                        userId,
+                        idempotencyKey,
+                        requestHash,
+                        () -> {
+                            walletService.debitWallet(userId, amount);
+                            throw new IllegalStateException(
+                                    "Simulated failure after debit"
+                            );
+                        },
+                        Wallet.class
+                )
+        );
+
+        Wallet walletAfterFailure = walletRepository.findByUserId(userId)
+                .orElseThrow();
+
+        var transactionsAfterFailure =
+                walletTransactionRepository.findByUserId(
+                        userId, PageRequest.of(0, 20)
+                );
+
+        assertEquals(
+                0,
+                new BigDecimal("1000.00")
+                        .compareTo(walletAfterFailure.getBalance())
+        );
+
+        assertEquals(0, transactionsAfterFailure.getTotalElements());
+
+        assertEquals(
+                false,
+                idempotencyRecordRepository
+                        .findByUserIdAndIdempotencyKey(
+                                userId, idempotencyKey
+                        )
+                        .isPresent()
+        );
+
+        Wallet retryResponse = idempotencyService.executeIdempotently(
+                userId,
+                idempotencyKey,
+                requestHash,
+                () -> walletService.debitWallet(userId, amount),
+                Wallet.class
+        );
+
+        assertEquals(
+                0,
+                new BigDecimal("800.00")
+                        .compareTo(retryResponse.getBalance())
+        );
+
+        assertEquals(
+                1,
+                walletTransactionRepository.findByUserId(
+                        userId, PageRequest.of(0, 20)
+                ).getTotalElements()
+        );
+    }
+
+
+    @Test
+    void insufficientBalance_doesNotReserveIdempotencyKey() {
+
+        Long userId = 306L;
+        String idempotencyKey = "insufficient-retry-test-001";
+        BigDecimal amount = new BigDecimal("1200.00");
+
+        walletRepository.saveAndFlush(
+                new Wallet(userId, new BigDecimal("1000.00"), "INR")
+        );
+
+        String requestHash = idempotencyService.generateRequestHash(
+                "DEBIT", userId, amount, "INR"
+        );
+
+        assertThrows(
+                com.payflow.wallet.exception.InsufficientBalanceException.class,
+                () -> idempotencyService.executeIdempotently(
+                        userId,
+                        idempotencyKey,
+                        requestHash,
+                        () -> walletService.debitWallet(userId, amount),
+                        Wallet.class
+                )
+        );
+
+        assertEquals(
+                false,
+                idempotencyRecordRepository
+                        .findByUserIdAndIdempotencyKey(
+                                userId, idempotencyKey
+                        )
+                        .isPresent()
+        );
+
+        walletService.creditWallet(
+                userId, new BigDecimal("500.00")
+        );
+
+        Wallet retryResponse = idempotencyService.executeIdempotently(
+                userId,
+                idempotencyKey,
+                requestHash,
+                () -> walletService.debitWallet(userId, amount),
+                Wallet.class
+        );
+
+        assertEquals(
+                0,
+                new BigDecimal("300.00")
+                        .compareTo(retryResponse.getBalance())
+        );
+
+        assertEquals(
+                2,
+                walletTransactionRepository.findByUserId(
+                        userId, PageRequest.of(0, 20)
+                ).getTotalElements()
+        );
+    }
+
+
+    @Test
+    void sameIdempotencyKey_canBeUsedByDifferentUsers() {
+
+        Long firstUserId = 307L;
+        Long secondUserId = 308L;
+        String idempotencyKey = "shared-key-test-001";
+
+        String firstHash = idempotencyService.generateRequestHash(
+                "CREDIT",
+                firstUserId,
+                new BigDecimal("100.00"),
+                "INR"
+        );
+
+        String secondHash = idempotencyService.generateRequestHash(
+                "CREDIT",
+                secondUserId,
+                new BigDecimal("100.00"),
+                "INR"
+        );
+
+        AtomicInteger executionCount = new AtomicInteger(0);
+
+        String firstResponse = idempotencyService.executeIdempotently(
+                firstUserId,
+                idempotencyKey,
+                firstHash,
+                () -> {
+                    executionCount.incrementAndGet();
+                    return "FIRST_USER_SUCCESS";
+                },
+                String.class
+        );
+
+        String secondResponse = idempotencyService.executeIdempotently(
+                secondUserId,
+                idempotencyKey,
+                secondHash,
+                () -> {
+                    executionCount.incrementAndGet();
+                    return "SECOND_USER_SUCCESS";
+                },
+                String.class
+        );
+
+        assertEquals("FIRST_USER_SUCCESS", firstResponse);
+        assertEquals("SECOND_USER_SUCCESS", secondResponse);
+        assertEquals(2, executionCount.get());
+
+        assertEquals(
+                true,
+                idempotencyRecordRepository
+                        .findByUserIdAndIdempotencyKey(
+                                firstUserId, idempotencyKey
+                        )
+                        .isPresent()
+        );
+
+        assertEquals(
+                true,
+                idempotencyRecordRepository
+                        .findByUserIdAndIdempotencyKey(
+                                secondUserId, idempotencyKey
+                        )
+                        .isPresent()
+        );
+    }
+
+
+    @Test
+    void concurrentDebitsWithDifferentKeys_neverMakeBalanceNegative()
+            throws Exception {
+
+        Long userId = 309L;
+        BigDecimal amount = new BigDecimal("200.00");
+
+        walletRepository.saveAndFlush(
+                new Wallet(userId, new BigDecimal("1000.00"), "INR")
+        );
+
+        int requestCount = 10;
+
+        ExecutorService executor =
+                Executors.newFixedThreadPool(requestCount);
+
+        CountDownLatch ready = new CountDownLatch(requestCount);
+        CountDownLatch start = new CountDownLatch(1);
+
+        List<Future<Boolean>> futures = new ArrayList<>();
+
+        try {
+            for (int i = 0; i < requestCount; i++) {
+
+                final int requestNumber = i;
+
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+
+                    String idempotencyKey =
+                            "different-key-debit-" + requestNumber;
+
+                    String requestHash =
+                            idempotencyService.generateRequestHash(
+                                    "DEBIT",
+                                    userId,
+                                    amount,
+                                    "INR"
+                            );
+
+                    try {
+                        idempotencyService.executeIdempotently(
+                                userId,
+                                idempotencyKey,
+                                requestHash,
+                                () -> walletService.debitWallet(
+                                        userId, amount
+                                ),
+                                Wallet.class
+                        );
+
+                        return true;
+
+                    } catch (
+                            com.payflow.wallet.exception.InsufficientBalanceException exception
+                    ) {
+                        return false;
+                    }
+                }));
+            }
+
+            assertEquals(true, ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            int successfulDebits = 0;
+            int rejectedDebits = 0;
+
+            for (Future<Boolean> future : futures) {
+                if (future.get(30, TimeUnit.SECONDS)) {
+                    successfulDebits++;
+                } else {
+                    rejectedDebits++;
+                }
+            }
+
+            assertEquals(5, successfulDebits);
+            assertEquals(5, rejectedDebits);
+
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Wallet updatedWallet = walletRepository.findByUserId(userId)
+                .orElseThrow();
+
+        var transactions = walletTransactionRepository.findByUserId(
+                userId, PageRequest.of(0, 20)
+        );
+
+        assertEquals(
+                0,
+                BigDecimal.ZERO.compareTo(updatedWallet.getBalance())
+        );
+
+        assertEquals(5, transactions.getTotalElements());
+    }
+
+
 }
