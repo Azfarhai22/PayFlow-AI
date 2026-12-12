@@ -503,4 +503,182 @@ import static org.mockito.Mockito.*;
 
         verify(walletTransactionRepository).findByUserId(userId, pageable);
     }
+
+
+    @Test
+    void getWalletByUserId_invalidUserId_throwsException() {
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.getWalletByUserId(-1L)
+        );
+
+        assertEquals("Invalid user ID", exception.getMessage());
+
+        verify(walletRepository, never()).findByUserId(anyLong());
+    }
+
+    @Test
+    void debitWallet_invalidUserId_throwsException() {
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.debitWallet(
+                        -1L,
+                        new BigDecimal("100.00")
+                )
+        );
+
+        assertEquals("Invalid user ID", exception.getMessage());
+
+        verify(walletRepository, never()).findByUserIdForUpdate(anyLong());
+        verify(walletRepository, never()).save(any(Wallet.class));
+        verify(walletTransactionRepository, never())
+                .save(any(WalletTransaction.class));
+    }
+
+    @Test
+    void debitWallet_nullAmount_throwsException() {
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.debitWallet(101L, null)
+        );
+
+        assertEquals(
+                "Debit amount must be greater than zero",
+                exception.getMessage()
+        );
+
+        verify(walletRepository, never()).findByUserIdForUpdate(anyLong());
+        verify(walletRepository, never()).save(any(Wallet.class));
+        verify(walletTransactionRepository, never())
+                .save(any(WalletTransaction.class));
+    }
+
+    @Test
+    void debitWallet_invalidCurrency_throwsException() {
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.debitWallet(
+                        101L,
+                        new BigDecimal("100.00"),
+                        "inr"
+                )
+        );
+
+        assertEquals("Invalid currency", exception.getMessage());
+
+        verify(walletRepository, never()).findByUserIdForUpdate(anyLong());
+        verify(walletRepository, never()).save(any(Wallet.class));
+        verify(walletTransactionRepository, never())
+                .save(any(WalletTransaction.class));
+    }
+
+    @Test
+    void debitWallet_currencyMismatch_throwsException() {
+
+        Long userId = 101L;
+
+        Wallet wallet = new Wallet(
+                userId,
+                new BigDecimal("1000.00"),
+                "INR"
+        );
+
+        when(walletRepository.findByUserIdForUpdate(userId))
+                .thenReturn(Optional.of(wallet));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> walletService.debitWallet(
+                        userId,
+                        new BigDecimal("100.00"),
+                        "USD"
+                )
+        );
+
+        assertEquals(
+                "Currency does not match wallet currency",
+                exception.getMessage()
+        );
+
+        assertEquals(new BigDecimal("1000.00"), wallet.getBalance());
+
+        verify(walletRepository).findByUserIdForUpdate(userId);
+        verify(walletRepository, never()).save(any(Wallet.class));
+        verify(walletTransactionRepository, never())
+                .save(any(WalletTransaction.class));
+    }
+
+    @Test
+    void debitWallet_exactBalance_debitsSuccessfullyToZero() {
+
+        Long userId = 101L;
+
+        Wallet wallet = new Wallet(
+                userId,
+                new BigDecimal("500.00"),
+                "INR"
+        );
+
+        when(walletRepository.findByUserIdForUpdate(userId))
+                .thenReturn(Optional.of(wallet));
+
+        when(walletRepository.save(any(Wallet.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Wallet result = walletService.debitWallet(
+                userId,
+                new BigDecimal("500.00"),
+                "INR"
+        );
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.getBalance()));
+
+        verify(walletRepository).save(wallet);
+        verify(walletTransactionRepository).save(
+                argThat(transaction ->
+                        transaction.getUserId().equals(userId)
+                                && transaction.getType() == TransactionType.DEBIT
+                                && transaction.getAmount().compareTo(
+                                new BigDecimal("500.00")) == 0
+                                && transaction.getBalanceAfter().compareTo(
+                                BigDecimal.ZERO) == 0
+                                && transaction.getStatus().equals("SUCCESS")
+                )
+        );
+    }
+
+    @Test
+    void debitWallet_insufficientBalance_doesNotSaveLedgerTransaction() {
+
+        Long userId = 101L;
+
+        Wallet wallet = new Wallet(
+                userId,
+                new BigDecimal("100.00"),
+                "INR"
+        );
+
+        when(walletRepository.findByUserIdForUpdate(userId))
+                .thenReturn(Optional.of(wallet));
+
+        assertThrows(
+                InsufficientBalanceException.class,
+                () -> walletService.debitWallet(
+                        userId,
+                        new BigDecimal("200.00"),
+                        "INR"
+                )
+        );
+
+        assertEquals(new BigDecimal("100.00"), wallet.getBalance());
+
+        verify(walletRepository, never()).save(any(Wallet.class));
+        verify(walletTransactionRepository, never())
+                .save(any(WalletTransaction.class));
+    }
+
 }
