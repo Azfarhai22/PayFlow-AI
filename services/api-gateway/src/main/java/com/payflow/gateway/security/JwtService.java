@@ -27,13 +27,12 @@ public class JwtService {
                 .parseSignedClaims(token)
                 .getPayload();
     }
-    public boolean isAccessToken(String token){
+    public boolean isAccessToken(String token) {
         Claims claims = validateToken(token);
 
-        String tokenType = claims.get("tokenType",String.class);
+        String tokenType = claims.get("tokenType", String.class);
 
-        return !"refresh".equals(tokenType);
-
+        return "access".equals(tokenType);
     }
 
 }

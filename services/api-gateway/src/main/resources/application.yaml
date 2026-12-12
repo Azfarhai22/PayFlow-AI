@@ -20,5 +20,10 @@ spring:
               predicates:
                 - Path=/api/v1/wallets/**
 
+            - id: payment-service
+              uri: http://localhost:8083
+              predicates:
+                - Path=/api/v1/payments/**
+
   jwt:
     secret: ${JWT_SECRET}

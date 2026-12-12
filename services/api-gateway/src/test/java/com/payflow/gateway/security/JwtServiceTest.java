@@ -24,7 +24,7 @@ class JwtServiceTest {
     private SecretKey signingKey;
 
     @BeforeEach
-    void setUp(){
+    void setUp() {
         jwtService = new JwtService();
 
         ReflectionTestUtils.setField(
@@ -37,10 +37,12 @@ class JwtServiceTest {
     }
 
     private String generateToken(
-            String tokenType, Date expiration, SecretKey key){
-
+            String tokenType,
+            Date expiration,
+            SecretKey key
+    ) {
         var builder = Jwts.builder()
-        .subject("user@example.com")
+                .subject("user@example.com")
                 .issuedAt(new Date());
 
         if (tokenType != null) {
@@ -54,21 +56,21 @@ class JwtServiceTest {
     }
 
     @Test
-    void shouldValidateAccessTokenSuccessfully(){
+    void shouldAcceptValidAccessToken() {
         String token = generateToken(
-                null,
+                "access",
                 new Date(System.currentTimeMillis() + 60000),
                 signingKey
         );
 
         Claims claims = jwtService.validateToken(token);
 
-        assertEquals("user@example.com",claims.getSubject());
+        assertEquals("user@example.com", claims.getSubject());
         assertTrue(jwtService.isAccessToken(token));
-
     }
+
     @Test
-    void shouldRejectInvalidSignature(){
+    void shouldRejectRefreshToken() {
         String token = generateToken(
                 "refresh",
                 new Date(System.currentTimeMillis() + 60000),
@@ -79,7 +81,29 @@ class JwtServiceTest {
     }
 
     @Test
-    void shouldRejectInvalidToken(){
+    void shouldRejectTokenWithMissingTokenType() {
+        String token = generateToken(
+                null,
+                new Date(System.currentTimeMillis() + 60000),
+                signingKey
+        );
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithUnexpectedTokenType() {
+        String token = generateToken(
+                "unknown",
+                new Date(System.currentTimeMillis() + 60000),
+                signingKey
+        );
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectInvalidSignature() {
         SecretKey wrongKey = Keys.hmacShaKeyFor(
                 Decoders.BASE64.decode(
                         "YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
@@ -87,7 +111,7 @@ class JwtServiceTest {
         );
 
         String token = generateToken(
-                null,
+                "access",
                 new Date(System.currentTimeMillis() + 60000),
                 wrongKey
         );
@@ -99,12 +123,11 @@ class JwtServiceTest {
     }
 
     @Test
-    void shouldRejectExpiredToken(){
+    void shouldRejectExpiredToken() {
         String token = generateToken(
-                null,
+                "access",
                 new Date(System.currentTimeMillis() - 60000),
                 signingKey
-
         );
 
         assertThrows(
@@ -112,5 +135,4 @@ class JwtServiceTest {
                 () -> jwtService.validateToken(token)
         );
     }
-
 }
