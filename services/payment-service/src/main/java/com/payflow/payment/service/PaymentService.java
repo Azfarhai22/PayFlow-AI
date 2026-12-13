@@ -173,12 +173,7 @@ public class PaymentService {
                 .findByPaymentReference(paymentReference)
                 .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
 
-        if (payment.getStatus() != PaymentStatus.PROCESSING
-                || !workerId.equals(payment.getRecoveryLeaseOwner())) {
-            throw new IllegalStateException(
-                    "Payment is not claimed by this recovery worker"
-            );
-        }
+        verifyRecoveryLease(payment, workerId);
 
         return payment;
     }
@@ -246,9 +241,12 @@ public class PaymentService {
 
     private void verifyRecoveryLease(Payment payment, String workerId) {
         if (payment.getStatus() != PaymentStatus.PROCESSING
-                || !workerId.equals(payment.getRecoveryLeaseOwner())) {
+                || !workerId.equals(payment.getRecoveryLeaseOwner())
+                || payment.getRecoveryLeaseUntil() == null
+                || !payment.getRecoveryLeaseUntil().isAfter(LocalDateTime.now())) {
+
             throw new IllegalStateException(
-                    "Recovery lease is no longer owned by this worker"
+                    "Recovery lease is no longer valid for this worker"
             );
         }
     }

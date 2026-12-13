@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -307,6 +308,7 @@ class PaymentServiceTest {
         payment.setStatus(PaymentStatus.PROCESSING);
         payment.setRecoveryLeaseOwner("worker-1");
         payment.setRecoveryAttempts(0);
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().plusMinutes(1));
 
         when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
                 .thenReturn(Optional.of(payment));
@@ -331,6 +333,7 @@ class PaymentServiceTest {
         payment.setStatus(PaymentStatus.PROCESSING);
         payment.setRecoveryLeaseOwner("worker-1");
         payment.setRecoveryAttempts(1);
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().plusMinutes(1));
 
         when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
                 .thenReturn(Optional.of(payment));
@@ -357,6 +360,68 @@ class PaymentServiceTest {
     void shouldRejectRecoveryWhenWorkerDoesNotOwnLease() {
         payment.setStatus(PaymentStatus.PROCESSING);
         payment.setRecoveryLeaseOwner("worker-2");
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.rescheduleRecovery(
+                        "PAY-123",
+                        "worker-1",
+                        "Wallet timeout"
+                )
+        );
+
+        assertEquals(0, payment.getRecoveryAttempts());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+
+    @Test
+    void shouldRejectClaimedPaymentWhenLeaseHasExpired() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setRecoveryLeaseOwner("worker-1");
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().minusSeconds(10));
+
+        when(paymentRepository.findByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.getClaimedPaymentForRecovery(
+                        "PAY-123",
+                        "worker-1"
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectRecoveryCompletionWhenLeaseHasExpired() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setRecoveryLeaseOwner("worker-1");
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().minusSeconds(10));
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.completeRecovery(
+                        "PAY-123",
+                        "worker-1",
+                        PaymentStatus.SUCCESS
+                )
+        );
+
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void shouldRejectRecoveryRescheduleWhenLeaseHasExpired() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setRecoveryLeaseOwner("worker-1");
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().minusSeconds(10));
 
         when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
                 .thenReturn(Optional.of(payment));
