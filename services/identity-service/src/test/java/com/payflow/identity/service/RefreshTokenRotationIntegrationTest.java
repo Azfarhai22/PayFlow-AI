@@ -243,7 +243,10 @@ class RefreshTokenRotationIntegrationTest {
                 "encoded-test-password"
         );
 
-        return userRepository.saveAndFlush(user);
+        User persistedUser = userRepository.saveAndFlush(user);
+        assertNotNull(persistedUser.getPublicId(),
+                "A public UUID must be assigned when a user is persisted");
+        return persistedUser;
     }
 
     private void saveRefreshToken(String token, User user) {
