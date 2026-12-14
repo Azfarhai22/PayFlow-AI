@@ -30,6 +30,9 @@ class AuthControllerTest {
     private static final UUID PUBLIC_USER_ID =
             UUID.fromString("d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
 
+    private static final UUID PUBLIC_USER_ID =
+            UUID.fromString("d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -92,6 +95,7 @@ class AuthControllerTest {
         );
 
         user.setId(1L);
+        ReflectionTestUtils.setField(user, "publicId", PUBLIC_USER_ID);
 
         when(userService.authenticateUser(
                 "azfar@example.com",
@@ -121,7 +125,7 @@ class AuthControllerTest {
                             }
                             """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.id").value(PUBLIC_USER_ID.toString()))
                 .andExpect(jsonPath("$.fullName").value("Azfar"))
                 .andExpect(jsonPath("$.email").value("azfar@example.com"))
                 .andExpect(jsonPath("$.accessToken").value("mock-access-token"))
