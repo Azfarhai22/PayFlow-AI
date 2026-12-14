@@ -39,7 +39,7 @@ public class AuthController {
         );
 
         RegisterResponse response = new RegisterResponse(
-                user.getId(),
+                user.getPublicId(),
                 user.getFullName(),
                 user.getEmail(),
                 user.getCreatedAt()
@@ -67,7 +67,7 @@ public class AuthController {
                 .getToken();
 
         LoginResponse response = new LoginResponse(
-                user.getId(),
+                user.getPublicId(),
                 user.getFullName(),
                 user.getEmail(),
                 accessToken,
