@@ -1,6 +1,6 @@
 package com.payflow.identity.controller;
 
-import com.payflow.identity.entity.RefreshToken;
+import com.payflow.identity.dto.TokenPair;
 import com.payflow.identity.entity.User;
 import com.payflow.identity.exception.InvalidCredentialsException;
 import com.payflow.identity.security.JwtService;
@@ -15,77 +15,75 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.LocalDateTime;
-
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest (AuthController.class)
-@Import (SecurityConfig.class)
+@WebMvcTest(AuthController.class)
+@Import(SecurityConfig.class)
 class AuthControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockitoBean 
+    @MockitoBean
     private UserService userService;
 
-    @MockitoBean 
+    @MockitoBean
     private JwtService jwtService;
 
     @MockitoBean
     private RefreshTokenService refreshTokenService;
 
-    @Test 
+    @Test
     void shouldRegisterUserSuccessfully() throws Exception {
-        // Test implementation for successful user registration
 
-        User user = new User(
-            "Azfar",
-            "azfar@example.com",
-            "encodedPassword"
-        );
-        user.setId(1L);
-        user.setCreatedAt(LocalDateTime.of(2026,11,24,10,0));
-        
-        when(userService.registerUser(
-            "Azfar",
-            "azfar@example.com",
-            "password123"
-        )).thenReturn(user);
-
-        mockMvc.perform(post("/api/v1/auth/register")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("""
-                {
-                "fullName": "Azfar",
-                "email": "azfar@example.com",
-                "password": "password123"
-            }""")
-        )
-        
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.id").value(1L))
-        .andExpect(jsonPath("$.fullName").value("Azfar"))
-        .andExpect(jsonPath("$.email").value("azfar@example.com"));
-
-        verify(userService).registerUser(
-            "Azfar",
-            "azfar@example.com",
-            "password123"
-        );
-
-    }
-
-    @Test 
-    void shouldLoginUserSuccessfully() throws Exception {
         User user = new User(
                 "Azfar",
                 "azfar@example.com",
                 "encodedPassword"
         );
+
+        user.setId(1L);
+
+        when(userService.registerUser(
+                "Azfar",
+                "azfar@example.com",
+                "password123"
+        )).thenReturn(user);
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "fullName": "Azfar",
+                                    "email": "azfar@example.com",
+                                    "password": "password123"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.fullName").value("Azfar"))
+                .andExpect(jsonPath("$.email").value("azfar@example.com"));
+
+        verify(userService).registerUser(
+                "Azfar",
+                "azfar@example.com",
+                "password123"
+        );
+    }
+
+
+    @Test
+    void shouldLoginUserSuccessfully() throws Exception {
+
+        User user = new User(
+                "Azfar",
+                "azfar@example.com",
+                "encodedPassword"
+        );
+
         user.setId(1L);
 
         when(userService.authenticateUser(
@@ -93,34 +91,36 @@ class AuthControllerTest {
                 "password123"
         )).thenReturn(user);
 
-        when(jwtService.geneerateToken(1L,
+        when(jwtService.geneerateToken(
+                1L,
                 "azfar@example.com"
-        )).thenReturn("mock-jwt-taken");
+        )).thenReturn("mock-access-token");
 
-        RefreshToken refreshToken = mock(RefreshToken.class);
-
-        when(refreshTokenService.createRefreshToken(user))
-                .thenReturn(refreshToken);
+        com.payflow.identity.entity.RefreshToken refreshToken =
+                mock(com.payflow.identity.entity.RefreshToken.class);
 
         when(refreshToken.getToken())
                 .thenReturn("mock-refresh-token");
 
+        when(refreshTokenService.createRefreshToken(user))
+                .thenReturn(refreshToken);
+
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {
-                                   "email":"azfar@example.com",
-                                   "password":"password123"
-                                
-                                
-                                }"""))
+                            {
+                                "email": "azfar@example.com",
+                                "password": "password123"
+                            }
+                            """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1L))
                 .andExpect(jsonPath("$.fullName").value("Azfar"))
                 .andExpect(jsonPath("$.email").value("azfar@example.com"))
+                .andExpect(jsonPath("$.accessToken").value("mock-access-token"))
                 .andExpect(jsonPath("$.refreshToken").value("mock-refresh-token"))
-                .andExpect(jsonPath("$.accessToken").value("mock-jwt-taken"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"));
+
         verify(userService).authenticateUser(
                 "azfar@example.com",
                 "password123"
@@ -130,128 +130,135 @@ class AuthControllerTest {
                 1L,
                 "azfar@example.com"
         );
+
         verify(refreshTokenService).createRefreshToken(user);
-
-    }
-    @Test
-    void shouldReturnUnauthorizedWhenCredentialAreInvalid() throws Exception {
-         when(userService.authenticateUser(
-                 "azfar@example.com",
-                 "wrong password"
-         )).thenThrow(new InvalidCredentialsException("Invalid email or password"));
-         mockMvc.perform(post("/api/v1/auth/login")
-         .contentType(MediaType.APPLICATION_JSON)
-                         .content("""
-        {
-            "email": "azfar@example.com",
-            "password": "wrong password"
-        }
-        """))
-                 .andExpect(status().isUnauthorized());
-         verify(userService).authenticateUser(
-                 "azfar@example.com",
-                 "wrong password"
-         );
-         verifyNoInteractions(jwtService);
     }
 
     @Test
-    void shouldRefreshAccessTokenSuccessfully() throws Exception {
+    void shouldReturnUnauthorizedWhenCredentialsAreInvalid()
+            throws Exception {
 
-        User user = new User(
-                "Azfar",
+        when(userService.authenticateUser(
                 "azfar@example.com",
-                "encodedPassword"
+                "wrong-password"
+        )).thenThrow(
+                new InvalidCredentialsException(
+                        "Invalid email or password"
+                )
         );
-        user.setId(1L);
 
-        RefreshToken refreshToken = mock(RefreshToken.class);
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "email": "azfar@example.com",
+                                    "password": "wrong-password"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        verify(userService).authenticateUser(
+                "azfar@example.com",
+                "wrong-password"
+        );
+
+        verifyNoInteractions(jwtService);
+        verifyNoInteractions(refreshTokenService);
+    }
+
+    @Test
+    void shouldRefreshAccessAndRefreshTokensSuccessfully()
+            throws Exception {
+
+        TokenPair tokenPair = new TokenPair(
+                "new-access-token",
+                "new-refresh-token"
+        );
 
         when(jwtService.isRefreshToken("valid-refresh-token"))
                 .thenReturn(true);
 
-        when(refreshTokenService.validateRefreshToken("valid-refresh-token"))
-                .thenReturn(refreshToken);
-
-        when(refreshToken.getUser()).thenReturn(user);
-
-        when(jwtService.geneerateToken(1L,"azfar@example.com"))
-                .thenReturn("new-access-token");
+        when(refreshTokenService.rotateRefreshToken("valid-refresh-token"))
+                .thenReturn(tokenPair);
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-        .contentType(MediaType.APPLICATION_JSON)
-        .content("""
-                {
-                    "refreshToken": "valid-refresh-token"
-                }
-        """))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "refreshToken": "valid-refresh-token"
+                                }
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("new-access-token"))
+                .andExpect(jsonPath("$.refreshToken").value("new-refresh-token"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"));
 
+        verify(jwtService).isRefreshToken("valid-refresh-token");
 
-        verify(refreshTokenService).validateRefreshToken("valid-refresh-token");
-        verify(jwtService).geneerateToken(1L,"azfar@example.com");
+        verify(refreshTokenService)
+                .rotateRefreshToken("valid-refresh-token");
+
+        verifyNoMoreInteractions(refreshTokenService);
     }
 
     @Test
     void shouldRejectAccessTokenAsRefreshToken() throws Exception {
 
         when(jwtService.isRefreshToken("valid-access-token"))
-        .thenReturn(false);
+                .thenReturn(false);
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-        .contentType(MediaType.APPLICATION_JSON)
-        .content("""
-        {
-            "refreshToken": "valid-access-token"
-        }
-        """))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "refreshToken": "valid-access-token"
+                                }
+                                """))
                 .andExpect(status().isUnauthorized());
 
         verify(jwtService).isRefreshToken("valid-access-token");
 
         verifyNoInteractions(refreshTokenService);
-
     }
+
     @Test
     void shouldLogoutSuccessfully() throws Exception {
 
         when(jwtService.isRefreshToken("valid-refresh-token"))
-        .thenReturn(true);
+                .thenReturn(true);
 
         mockMvc.perform(post("/api/v1/auth/logout")
-        .contentType(MediaType.APPLICATION_JSON)
-        .content("""
-        {
-            "refreshToken": "valid-refresh-token"
-        }
-        """))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "refreshToken": "valid-refresh-token"
+                                }
+                                """))
                 .andExpect(status().isNoContent());
 
         verify(jwtService).isRefreshToken("valid-refresh-token");
-        verify(refreshTokenService).revokeRefreshToken("valid-refresh-token");
+
+        verify(refreshTokenService)
+                .revokeRefreshToken("valid-refresh-token");
     }
 
     @Test
     void shouldRejectInvalidTokenDuringLogout() throws Exception {
 
-        when(jwtService.isRefreshToken("Invalid-access-token"))
-        .thenReturn(false);
+        when(jwtService.isRefreshToken("invalid-access-token"))
+                .thenReturn(false);
 
         mockMvc.perform(post("/api/v1/auth/logout")
-        .contentType(MediaType.APPLICATION_JSON)
-        .content("""
-        {
-            "refreshToken": "invalid-access-token"
-        }
-        """))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "refreshToken": "invalid-access-token"
+                                }
+                                """))
                 .andExpect(status().isUnauthorized());
 
         verify(jwtService).isRefreshToken("invalid-access-token");
 
         verifyNoInteractions(refreshTokenService);
     }
-
-    
 }

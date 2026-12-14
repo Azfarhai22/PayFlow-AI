@@ -1,5 +1,6 @@
 package com.payflow.identity.service;
 
+import com.payflow.identity.dto.TokenPair;
 import com.payflow.identity.entity.RefreshToken;
 import com.payflow.identity.entity.User;
 import com.payflow.identity.exception.RefreshTokenExpiredException;
@@ -44,7 +45,46 @@ public class RefreshTokenService {
                 ),
                 user
         );
+
         return refreshTokenRepository.save(refreshToken);
+    }
+
+    @Transactional
+    public TokenPair rotateRefreshToken(String token) {
+
+        RefreshToken currentToken = refreshTokenRepository
+                .findByTokenAndRevokedFalseForUpdate(token)
+                .orElseThrow(() ->
+                        new RefreshTokenNotFoundException(
+                                "Refresh token not found or revoked"
+                        )
+                );
+
+        if (!currentToken.getExpiryDate().isAfter(LocalDateTime.now())) {
+            throw new RefreshTokenExpiredException(
+                    "Refresh token expired"
+            );
+        }
+
+        User user = currentToken.getUser();
+
+        // Revoke the existing refresh token.
+        currentToken.setRevoked(true);
+        refreshTokenRepository.save(currentToken);
+
+        // Generate the replacement refresh token.
+        RefreshToken newRefreshToken = createRefreshToken(user);
+
+        // Generate access token before the transaction commits.
+        String newAccessToken = jwtService.geneerateToken(
+                user.getId(),
+                user.getEmail()
+        );
+
+        return new TokenPair(
+                newAccessToken,
+                newRefreshToken.getToken()
+        );
     }
 
     @Transactional(readOnly = true)
@@ -52,15 +92,18 @@ public class RefreshTokenService {
 
         RefreshToken refreshToken = refreshTokenRepository
                 .findByTokenAndRevokedFalse(token)
-                .orElseThrow(()->
+                .orElseThrow(() ->
                         new RefreshTokenNotFoundException(
                                 "Refresh token not found or revoked"
                         )
                 );
 
-        if(!refreshToken.getExpiryDate().isAfter(LocalDateTime.now())) {
-            throw new RefreshTokenExpiredException("Refresh token expired");
+        if (!refreshToken.getExpiryDate().isAfter(LocalDateTime.now())) {
+            throw new RefreshTokenExpiredException(
+                    "Refresh token expired"
+            );
         }
+
         return refreshToken;
     }
 
@@ -69,15 +112,13 @@ public class RefreshTokenService {
 
         RefreshToken refreshToken = refreshTokenRepository
                 .findByTokenAndRevokedFalse(token)
-                .orElseThrow(()->
+                .orElseThrow(() ->
                         new RefreshTokenNotFoundException(
                                 "Refresh token not found or already revoked"
                         )
                 );
 
         refreshToken.setRevoked(true);
-
         refreshTokenRepository.save(refreshToken);
     }
-
 }
