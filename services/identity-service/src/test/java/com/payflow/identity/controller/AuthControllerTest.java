@@ -13,6 +13,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.UUID;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.*;
@@ -23,6 +26,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
 class AuthControllerTest {
+
+    private static final UUID PUBLIC_USER_ID =
+            UUID.fromString("d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,6 +52,7 @@ class AuthControllerTest {
         );
 
         user.setId(1L);
+        ReflectionTestUtils.setField(user, "publicId", PUBLIC_USER_ID);
 
         when(userService.registerUser(
                 "Azfar",
@@ -63,7 +70,7 @@ class AuthControllerTest {
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.id").value(PUBLIC_USER_ID.toString()))
                 .andExpect(jsonPath("$.fullName").value("Azfar"))
                 .andExpect(jsonPath("$.email").value("azfar@example.com"));
 
