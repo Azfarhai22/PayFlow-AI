@@ -19,10 +19,27 @@ jobs:
     name: ${{ matrix.service }}
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: payflow_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d payflow_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     env:
       DB_PASSWORD: ci-only-password
       JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
       SERVICE_JWT_SECRET: YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk=
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/payflow_ci
+      SPRING_DATASOURCE_USERNAME: postgres
 
     strategy:
       fail-fast: false
