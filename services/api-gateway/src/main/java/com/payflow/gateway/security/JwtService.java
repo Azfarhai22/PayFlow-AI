@@ -31,8 +31,11 @@ public class JwtService {
         Claims claims = validateToken(token);
 
         String tokenType = claims.get("tokenType", String.class);
+        Long userId = claims.get("userId", Long.class);
 
-        return "access".equals(tokenType);
+        return "access".equals(tokenType)
+                && userId != null
+                && userId > 0;
     }
 
 }
