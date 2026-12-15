@@ -180,6 +180,41 @@ class ServiceJwtServiceTest {
     }
 
     @Test
+    void validateWalletDebitToken_shouldRejectMissingExpiration() {
+        String token = createToken(
+                "payment-service",
+                "wallet-service",
+                validClaims(),
+                signingKey,
+                null
+        );
+
+        assertThrows(IllegalArgumentException.class,
+                () -> serviceJwtService.validateWalletDebitToken(token));
+    }
+
+    @Test
+    void validateWalletDebitToken_shouldRejectMissingIssuedAt() {
+
+        var builder = Jwts.builder()
+                .issuer("payment-service")
+                .subject("payment-service")
+                .audience()
+                .add("wallet-service")
+                .and();
+
+        validClaims().forEach(builder::claim);
+
+        String token = builder
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> serviceJwtService.validateWalletDebitToken(token));
+    }
+
+    @Test
     void validateWalletDebitToken_shouldRejectMissingUserId() {
         Map<String, Object> claims = validClaims();
         claims.remove("userId");
