@@ -110,6 +110,25 @@ class InternalWalletControllerTest {
     }
 
     @Test
+    void debitWallet_userAccessToken_returnsUnauthorized()
+            throws Exception {
+
+        when(serviceJwtService.validateWalletDebitToken("user-access-token"))
+                .thenThrow(new IllegalArgumentException("Invalid service token"));
+
+        mockMvc.perform(
+                post("/internal/v1/wallets/101/debit")
+                        .param("amount", "100.00")
+                        .param("currency", "INR")
+                        .header("Idempotency-Key", "PAY-123")
+                        .header("Authorization", "Bearer user-access-token")
+        ).andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(walletService);
+        verifyNoInteractions(idempotencyService);
+    }
+
+    @Test
     void debitWallet_userIdMismatch_returnsForbidden()
             throws Exception {
 
