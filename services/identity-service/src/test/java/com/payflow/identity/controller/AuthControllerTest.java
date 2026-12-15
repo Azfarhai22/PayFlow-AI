@@ -14,9 +14,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
-import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,9 +26,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
 class AuthControllerTest {
-
-    private static final UUID PUBLIC_USER_ID =
-            UUID.fromString("d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
 
     private static final UUID PUBLIC_USER_ID =
             UUID.fromString("d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
