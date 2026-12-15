@@ -182,4 +182,32 @@ class JwtServiceTest {
 
         assertFalse(jwtService.isAccessToken(token));
     }
+
+    @Test
+    void shouldRejectTokenWithNonNumericUserId() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", "abc")
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithUserIdExceedingLongRange() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", "9223372036854775808")
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
 }

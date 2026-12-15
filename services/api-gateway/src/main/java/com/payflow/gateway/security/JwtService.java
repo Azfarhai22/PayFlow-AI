@@ -31,11 +31,21 @@ public class JwtService {
         Claims claims = validateToken(token);
 
         String tokenType = claims.get("tokenType", String.class);
-        Long userId = claims.get("userId", Long.class);
+        Object userIdClaim = claims.get("userId");
 
-        return "access".equals(tokenType)
-                && userId != null
-                && userId > 0;
+        if (!(userIdClaim instanceof Number)) {
+            return false;
+        }
+
+        long userId;
+
+        try {
+            userId = Long.parseLong(userIdClaim.toString());
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+
+        return "access".equals(tokenType) && userId > 0;
     }
 
 }
