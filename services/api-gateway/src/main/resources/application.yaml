@@ -25,5 +25,5 @@ spring:
               predicates:
                 - Path=/api/v1/payments/**
 
-  jwt:
-    secret: ${JWT_SECRET}
+jwt:
+  secret: ${JWT_SECRET}
