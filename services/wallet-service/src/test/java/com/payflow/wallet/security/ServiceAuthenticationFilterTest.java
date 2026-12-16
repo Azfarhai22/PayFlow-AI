@@ -110,6 +110,11 @@ class ServiceAuthenticationFilterTest {
 
         assertEquals(200, response.getStatus());
         assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        assertSame(
+                claims,
+                SecurityContextHolder.getContext()
+                        .getAuthentication().getPrincipal()
+        );
         assertTrue(
                 SecurityContextHolder.getContext().getAuthentication()
                         .getAuthorities()
@@ -120,4 +125,67 @@ class ServiceAuthenticationFilterTest {
 
         verify(filterChain).doFilter(request, response);
     }
+
+
+    @Test
+    void shouldRejectNonBearerAuthorizationHeader() throws Exception {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest(
+                        "POST", "/internal/v1/wallets/101/debit"
+                );
+        request.addHeader("Authorization", "Basic invalid-token");
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, filterChain);
+
+        assertEquals(401, response.getStatus());
+        verifyNoInteractions(serviceJwtService);
+        verifyNoInteractions(filterChain);
+    }
+
+    @Test
+    void shouldSkipPublicEndpoints() throws Exception {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest(
+                        "GET", "/api/v1/wallets/101"
+                );
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, filterChain);
+
+        verifyNoInteractions(serviceJwtService);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void shouldClearExistingSecurityContextWhenTokenIsInvalid()
+            throws Exception {
+
+        SecurityContextHolder.getContext().setAuthentication(
+                org.springframework.security.authentication
+                        .UsernamePasswordAuthenticationToken.authenticated(
+                                "stale-user", null, java.util.List.of()
+                        )
+        );
+
+        MockHttpServletRequest request =
+                new MockHttpServletRequest(
+                        "POST", "/internal/v1/wallets/101/debit"
+                );
+        request.addHeader("Authorization", "Bearer invalid-token");
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(serviceJwtService.validateWalletDebitToken("invalid-token"))
+                .thenThrow(new IllegalArgumentException("Invalid token"));
+
+        filter.doFilter(request, response, filterChain);
+
+        assertEquals(401, response.getStatus());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verifyNoInteractions(filterChain);
+    }
+
 }
