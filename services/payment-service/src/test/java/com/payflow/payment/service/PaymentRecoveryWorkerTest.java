@@ -42,6 +42,54 @@ class PaymentRecoveryWorkerTest {
     }
 
     @Test
+    void shouldContinueProcessingNextPaymentWhenClaimedPaymentLookupFails() {
+
+        String firstReference = "PAY-TEST-FAIL";
+        String secondReference = "PAY-TEST-002";
+
+        payment.setPaymentReference(secondReference);
+
+        when(paymentService.findRecoveryCandidates())
+                .thenReturn(List.of(firstReference, secondReference));
+
+        when(paymentService.claimPaymentForRecovery(
+                anyString(),
+                anyString()
+        )).thenReturn(true);
+
+        when(paymentService.getClaimedPaymentForRecovery(
+                eq(firstReference),
+                anyString()
+        )).thenThrow(new RuntimeException("Database lookup failed"));
+
+        when(paymentService.getClaimedPaymentForRecovery(
+                eq(secondReference),
+                anyString()
+        )).thenReturn(payment);
+
+        recoveryWorker.recoverPayments();
+
+        verify(walletClient).debit(
+                101L,
+                new BigDecimal("100.00"),
+                "INR",
+                secondReference
+        );
+
+        verify(paymentService).completeRecovery(
+                eq(secondReference),
+                anyString(),
+                eq(PaymentStatus.SUCCESS)
+        );
+
+        verify(paymentService, never()).completeRecovery(
+                eq(firstReference),
+                anyString(),
+                any()
+        );
+    }
+
+    @Test
     void shouldMarkPaymentSuccessfulWhenWalletDebitSucceeds() {
         prepareClaimedPayment();
 
