@@ -439,4 +439,14 @@ class PaymentServiceTest {
         verify(paymentRepository, never()).save(any(Payment.class));
     }
 
+    @Test
+    void shouldRejectPaymentHistoryWithInvalidUserId() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.getUserPayments(0L)
+        );
+
+        verifyNoInteractions(paymentRepository);
+    }
+
 }
