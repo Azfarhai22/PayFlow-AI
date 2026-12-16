@@ -1,10 +1,10 @@
-
 package com.payflow.wallet.service;
 
 import com.payflow.wallet.entity.TransactionType;
 import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.entity.WalletTransaction;
 import com.payflow.wallet.exception.InsufficientBalanceException;
+import com.payflow.wallet.exception.WalletNotFoundException;
 import com.payflow.wallet.repository.WalletRepository;
 import com.payflow.wallet.repository.WalletTransactionRepository;
 import org.springframework.data.domain.Page;
@@ -57,7 +57,7 @@ public class WalletService {
         }
 
         return walletRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new WalletNotFoundException(
                         "Wallet not found for user: " + userId
                 ));
     }
@@ -82,7 +82,7 @@ public class WalletService {
         }
 
         Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new WalletNotFoundException(
                         "Wallet not found for user: " + userId
                 ));
 
@@ -137,7 +137,7 @@ public class WalletService {
         }
 
         Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new WalletNotFoundException(
                         "Wallet not found for user: " + userId
                 ));
 

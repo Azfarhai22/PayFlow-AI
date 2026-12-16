@@ -27,6 +27,20 @@ public class GlobalExceptionHandler {
         );
 
     }
+
+    @ExceptionHandler(WalletNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleWalletNotFound(
+            WalletNotFoundException ex
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "status", 404,
+                        "error", "Not Found",
+                        "message", ex.getMessage()
+                )
+        );
+    }
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String,Object>> handleConflict
             (IllegalStateException ex){
