@@ -22,6 +22,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
@@ -268,5 +269,23 @@ class AuthControllerTest {
         verify(jwtService).isRefreshToken("invalid-access-token");
 
         verifyNoInteractions(refreshTokenService);
+    }
+
+    @Test
+    void shouldRejectGetRequestsToPublicAuthEndpoints() throws Exception {
+
+        mockMvc.perform(get("/api/v1/auth/register"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/login"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/refresh"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/logout"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(userService, jwtService, refreshTokenService);
     }
 }

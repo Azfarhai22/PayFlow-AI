@@ -1,8 +1,11 @@
 package com.payflow.identity.security;
 
+import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,6 +26,38 @@ import static org.junit.jupiter.api.Assertions.*;
         ReflectionTestUtils.setField(jwtService, "accessTokenExpiration", 900000L);
         ReflectionTestUtils.setField(jwtService, "refreshTokenExpiration", 604800000L);
     }
+
+        private String createJwtServiceWithDifferentSecret() {
+            JwtService anotherJwtService = new JwtService();
+
+            String anotherSecret = Base64.getEncoder()
+                    .encodeToString(
+                            "98765432109876543210987654321098".getBytes()
+                    );
+
+            ReflectionTestUtils.setField(
+                    anotherJwtService,
+                    "secretKey",
+                    anotherSecret
+            );
+
+            ReflectionTestUtils.setField(
+                    anotherJwtService,
+                    "accessTokenExpiration",
+                    900000L
+            );
+
+            ReflectionTestUtils.setField(
+                    anotherJwtService,
+                    "refreshTokenExpiration",
+                    604800000L
+            );
+
+            return anotherJwtService.geneerateToken(
+                    1L,
+                    "azfar@example.com"
+            );
+        }
 
     @Test
     void shouldGenerateAccessTokenSuccessfully() {
@@ -81,5 +116,45 @@ import static org.junit.jupiter.api.Assertions.*;
             );
 
             assertFalse(jwtService.isAccessToken(token));
+        }
+
+        @Test
+        void shouldRejectMalformedAccessToken() {
+
+            assertThrows(
+                    JwtException.class,
+                    () -> jwtService.isAccessToken("this-is-not-a-valid-jwt")
+            );
+        }
+
+        @Test
+        void shouldRejectExpiredAccessToken() {
+
+            ReflectionTestUtils.setField(
+                    jwtService,
+                    "accessTokenExpiration",
+                    -1000L
+            );
+
+            String expiredToken = jwtService.geneerateToken(
+                    1L,
+                    "azfar@example.com"
+            );
+
+            assertThrows(
+                    JwtException.class,
+                    () -> jwtService.isAccessToken(expiredToken)
+            );
+        }
+
+        @Test
+        void shouldRejectTokenSignedWithDifferentSecret() {
+
+            String token = createJwtServiceWithDifferentSecret();
+
+            assertThrows(
+                    JwtException.class,
+                    () -> jwtService.isAccessToken(token)
+            );
         }
 }
