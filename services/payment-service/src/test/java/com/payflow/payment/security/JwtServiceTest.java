@@ -79,6 +79,61 @@ class JwtServiceTest {
     }
 
     @Test
+    void shouldRejectExpiredAccessToken() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("userId", 1L)
+                .claim("tokenType", "access")
+                .issuedAt(new Date(System.currentTimeMillis() - 120000))
+                .expiration(new Date(System.currentTimeMillis() - 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertThrows(
+                Exception.class,
+                () -> jwtService.isAccessToken(token)
+        );
+    }
+
+    @Test
+    void shouldRejectMalformedToken() {
+        assertThrows(
+                Exception.class,
+                () -> jwtService.isAccessToken("not-a-valid-jwt")
+        );
+    }
+
+    @Test
+    void shouldRejectTokenWithoutUserId() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("tokenType", "access")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertNull(jwtService.extractUserId(token));
+    }
+
+    @Test
+    void shouldRejectMalformedUserId() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("userId", "abc")
+                .claim("tokenType", "access")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertThrows(
+                Exception.class,
+                () -> jwtService.extractUserId(token)
+        );
+    }
+
+    @Test
     void shouldRejectTokenWithInvalidSignature() {
         String token = generateToken("access");
 

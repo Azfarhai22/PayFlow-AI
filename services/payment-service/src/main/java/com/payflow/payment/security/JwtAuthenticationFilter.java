@@ -44,6 +44,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try{
             if (!jwtService.isAccessToken(token)) {
+                SecurityContextHolder.clearContext();
+
                 response.sendError(
                         HttpServletResponse.SC_UNAUTHORIZED,
                         "Invalid access token"
@@ -54,6 +56,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             Long userId = jwtService.extractUserId(token);
 
             if (userId == null || userId <= 0) {
+                SecurityContextHolder.clearContext();
+
                 response.sendError(
                         HttpServletResponse.SC_UNAUTHORIZED,
                         "Invalid user identity"

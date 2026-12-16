@@ -257,6 +257,23 @@ class ServiceJwtServiceTest {
     }
 
     @Test
+    void validateWalletDebitToken_shouldRejectMalformedUserId() {
+        Map<String, Object> claims = validClaims();
+        claims.put("userId", "abc");
+
+        String token = createToken(
+                "payment-service",
+                "wallet-service",
+                claims,
+                signingKey,
+                new Date(System.currentTimeMillis() + 60000)
+        );
+
+        assertThrows(RuntimeException.class,
+                () -> serviceJwtService.validateWalletDebitToken(token));
+    }
+
+    @Test
     void validateWalletDebitToken_shouldRejectMissingPaymentReference() {
         Map<String, Object> claims = validClaims();
         claims.remove("paymentReference");
