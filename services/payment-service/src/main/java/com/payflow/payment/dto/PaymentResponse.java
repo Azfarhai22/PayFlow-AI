@@ -1,6 +1,7 @@
 package com.payflow.payment.dto;
 
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ public record PaymentResponse(
         String currency,
         PaymentStatus status,
         String description,
+        PaymentMethod paymentMethod,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -23,9 +25,9 @@ public record PaymentResponse(
                 payment.getCurrency(),
                 payment.getStatus(),
                 payment.getDescription(),
+                payment.getPaymentMethod(),
                 payment.getCreatedAt(),
                 payment.getUpdatedAt()
         );
     }
 }
-
