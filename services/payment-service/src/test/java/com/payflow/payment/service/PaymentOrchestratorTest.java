@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -242,7 +243,7 @@ class PaymentOrchestratorTest {
         );
 
         org.junit.jupiter.api.Assertions.assertThrows(
-                UnsupportedOperationException.class,
+                IllegalArgumentException.class,
                 () -> paymentOrchestrator.initiatePayment(
                         USER_ID,
                         upiRequest,
