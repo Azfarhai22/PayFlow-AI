@@ -8,10 +8,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.util.UUID;
 
 @Service
 public class JwtService {
-
     @Value("${jwt.secret}")
     private String secretKey;
 
@@ -21,21 +21,30 @@ public class JwtService {
     }
 
     public Claims validateToken(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return Jwts.parser().verifyWith(getSigningKey()).build()
+                .parseSignedClaims(token).getPayload();
     }
 
     public boolean isAccessToken(String token) {
         Claims claims = validateToken(token);
         String tokenType = claims.get("tokenType", String.class);
-        return "access".equals(tokenType);
+        Object userIdClaim = claims.get("userId");
+        String publicUserIdClaim = claims.get("publicUserId", String.class);
+        if (!(userIdClaim instanceof Number) || publicUserIdClaim == null) return false;
+        try {
+            long userId = Long.parseLong(userIdClaim.toString());
+            UUID.fromString(publicUserIdClaim);
+            return "access".equals(tokenType) && userId > 0;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 
     public Long extractUserId(String token) {
-        Claims claims = validateToken(token);
-        return claims.get("userId", Long.class);
+        return validateToken(token).get("userId", Long.class);
+    }
+
+    public UUID extractPublicUserId(String token) {
+        return UUID.fromString(validateToken(token).get("publicUserId", String.class));
     }
 }

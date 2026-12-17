@@ -39,7 +39,8 @@ class JwtServiceTest {
     private String generateToken(
             String tokenType,
             Date expiration,
-            SecretKey key
+            SecretKey key,
+            Long userId
     ) {
         var builder = Jwts.builder()
                 .subject("user@example.com")
@@ -47,6 +48,11 @@ class JwtServiceTest {
 
         if (tokenType != null) {
             builder.claim("tokenType", tokenType);
+        }
+
+        if (userId != null) {
+            builder.claim("userId", userId);
+            builder.claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
         }
 
         return builder
@@ -60,7 +66,8 @@ class JwtServiceTest {
         String token = generateToken(
                 "access",
                 new Date(System.currentTimeMillis() + 60000),
-                signingKey
+                signingKey,
+                123L
         );
 
         Claims claims = jwtService.validateToken(token);
@@ -74,7 +81,8 @@ class JwtServiceTest {
         String token = generateToken(
                 "refresh",
                 new Date(System.currentTimeMillis() + 60000),
-                signingKey
+                signingKey,
+                123L
         );
 
         assertFalse(jwtService.isAccessToken(token));
@@ -85,7 +93,8 @@ class JwtServiceTest {
         String token = generateToken(
                 null,
                 new Date(System.currentTimeMillis() + 60000),
-                signingKey
+                signingKey,
+                123L
         );
 
         assertFalse(jwtService.isAccessToken(token));
@@ -96,7 +105,8 @@ class JwtServiceTest {
         String token = generateToken(
                 "unknown",
                 new Date(System.currentTimeMillis() + 60000),
-                signingKey
+                signingKey,
+                123L
         );
 
         assertFalse(jwtService.isAccessToken(token));
@@ -113,7 +123,8 @@ class JwtServiceTest {
         String token = generateToken(
                 "access",
                 new Date(System.currentTimeMillis() + 60000),
-                wrongKey
+                wrongKey,
+                123L
         );
 
         assertThrows(
@@ -127,12 +138,108 @@ class JwtServiceTest {
         String token = generateToken(
                 "access",
                 new Date(System.currentTimeMillis() - 60000),
-                signingKey
+                signingKey,
+                123L
         );
 
         assertThrows(
                 ExpiredJwtException.class,
                 () -> jwtService.validateToken(token)
         );
+    }
+
+    @Test
+    void shouldRejectTokenWithMissingUserId() {
+        String token = generateToken(
+                "access",
+                new Date(System.currentTimeMillis() + 60000),
+                signingKey,
+                null
+        );
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithZeroUserId() {
+        String token = generateToken(
+                "access",
+                new Date(System.currentTimeMillis() + 60000),
+                signingKey,
+                0L
+        );
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithNegativeUserId() {
+        String token = generateToken(
+                "access",
+                new Date(System.currentTimeMillis() + 60000),
+                signingKey,
+                -1L
+        );
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithNonNumericUserId() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", "abc")
+                .claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101")
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithUserIdExceedingLongRange() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", "9223372036854775808")
+                .claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101")
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithMissingPublicUserId() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", 123L)
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithInvalidPublicUserId() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", 123L)
+                .claim("publicUserId", "not-a-uuid")
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
     }
 }

@@ -879,4 +879,154 @@ class IdempotencyServiceIntegrationTest {
     }
 
 
+    @Test
+    void sameKeyAndAmountWithDifferentCurrency_returnsConflict() {
+
+        Long userId = 410L;
+        String key = "currency-conflict-test-001";
+
+        String inrHash = idempotencyService.generateRequestHash(
+                "DEBIT", userId, new BigDecimal("100.00"), "INR"
+        );
+
+        String usdHash = idempotencyService.generateRequestHash(
+                "DEBIT", userId, new BigDecimal("100.00"), "USD"
+        );
+
+        idempotencyService.executeIdempotently(
+                userId, key, inrHash, () -> "INR_SUCCESS", String.class
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> idempotencyService.executeIdempotently(
+                        userId, key, usdHash, () -> "USD_SUCCESS", String.class
+                )
+        );
+
+        assertEquals(
+                org.springframework.http.HttpStatus.CONFLICT,
+                exception.getStatusCode()
+        );
+    }
+
+    @Test
+    void existingRecordWithNullResponse_returnsConflict() {
+
+        Long userId = 411L;
+        String key = "null-response-test-001";
+
+        String requestHash = idempotencyService.generateRequestHash(
+                "DEBIT", userId, new BigDecimal("100.00"), "INR"
+        );
+
+        IdempotencyRecord record = new IdempotencyRecord();
+        record.setUserId(userId);
+        record.setIdempotencyKey(key);
+        record.setRequestHash(requestHash);
+        record.setResponseBody(null);
+
+        idempotencyRecordRepository.saveAndFlush(record);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> idempotencyService.executeIdempotently(
+                        userId, key, requestHash, () -> "SHOULD_NOT_EXECUTE",
+                        String.class
+                )
+        );
+
+        assertEquals(
+                org.springframework.http.HttpStatus.CONFLICT,
+                exception.getStatusCode()
+        );
+    }
+
+    @Test
+    void concurrentSameKeyWithDifferentPayload_onlyOnePayloadExecutes()
+            throws Exception {
+
+        Long userId = 412L;
+        String key = "concurrent-payload-conflict-001";
+
+        String firstHash = idempotencyService.generateRequestHash(
+                "CREDIT", userId, new BigDecimal("100.00"), "INR"
+        );
+
+        String secondHash = idempotencyService.generateRequestHash(
+                "CREDIT", userId, new BigDecimal("200.00"), "INR"
+        );
+
+        int requestCount = 10;
+
+        ExecutorService executor = Executors.newFixedThreadPool(requestCount);
+        CountDownLatch ready = new CountDownLatch(requestCount);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger executionCount = new AtomicInteger();
+
+        List<Future<String>> futures = new ArrayList<>();
+
+        try {
+            for (int i = 0; i < requestCount; i++) {
+
+                boolean useFirstPayload = i % 2 == 0;
+                String requestHash = useFirstPayload ? firstHash : secondHash;
+                String response = useFirstPayload ? "FIRST" : "SECOND";
+
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+
+                    try {
+                        return idempotencyService.executeIdempotently(
+                                userId,
+                                key,
+                                requestHash,
+                                () -> {
+                                    executionCount.incrementAndGet();
+                                    return response;
+                                },
+                                String.class
+                        );
+                    } catch (ResponseStatusException exception) {
+                        if (exception.getStatusCode()
+                                == org.springframework.http.HttpStatus.CONFLICT) {
+                            return "CONFLICT";
+                        }
+                        throw exception;
+                    }
+                }));
+            }
+
+            assertEquals(true, ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            int successfulResponses = 0;
+            int conflicts = 0;
+            String winningResponse = null;
+
+            for (Future<String> future : futures) {
+                String response = future.get(30, TimeUnit.SECONDS);
+
+                if ("CONFLICT".equals(response)) {
+                    conflicts++;
+                } else {
+                    successfulResponses++;
+                    winningResponse = response;
+                }
+            }
+
+            assertEquals(5, successfulResponses);
+            assertEquals(5, conflicts);
+            assertEquals(1, executionCount.get());
+
+            assertEquals(true,
+                    "FIRST".equals(winningResponse)
+                            || "SECOND".equals(winningResponse));
+
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
 }

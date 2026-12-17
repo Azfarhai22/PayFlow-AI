@@ -96,6 +96,42 @@ class ServiceTokenServiceTest {
     }
 
     @Test
+    void generateWalletDebitToken_shouldRejectNegativeUserId() {
+        assertThrows(IllegalArgumentException.class, () ->
+                serviceTokenService.generateWalletDebitToken(
+                        -101L,
+                        "PAY-123",
+                        new BigDecimal("100.00"),
+                        "INR"
+                )
+        );
+    }
+
+    @Test
+    void generateWalletDebitToken_shouldRejectNullInputs() {
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> serviceTokenService.generateWalletDebitToken(
+                                null, "PAY-123",
+                                new BigDecimal("100.00"), "INR")),
+
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> serviceTokenService.generateWalletDebitToken(
+                                101L, null,
+                                new BigDecimal("100.00"), "INR")),
+
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> serviceTokenService.generateWalletDebitToken(
+                                101L, "PAY-123", null, "INR")),
+
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> serviceTokenService.generateWalletDebitToken(
+                                101L, "PAY-123",
+                                new BigDecimal("100.00"), null))
+        );
+    }
+
+    @Test
     void generateWalletDebitToken_shouldRejectInvalidPaymentReference() {
         assertThrows(IllegalArgumentException.class, () ->
                 serviceTokenService.generateWalletDebitToken(

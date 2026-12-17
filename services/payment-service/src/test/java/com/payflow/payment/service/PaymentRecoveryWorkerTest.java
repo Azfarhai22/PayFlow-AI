@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,6 +40,54 @@ class PaymentRecoveryWorkerTest {
         payment.setAmount(new BigDecimal("100.00"));
         payment.setCurrency("INR");
         payment.setStatus(PaymentStatus.PROCESSING);
+    }
+
+    @Test
+    void shouldContinueProcessingNextPaymentWhenClaimedPaymentLookupFails() {
+
+        String firstReference = "PAY-TEST-FAIL";
+        String secondReference = "PAY-TEST-002";
+
+        payment.setPaymentReference(secondReference);
+
+        when(paymentService.findRecoveryCandidates())
+                .thenReturn(List.of(firstReference, secondReference));
+
+        when(paymentService.claimPaymentForRecovery(
+                anyString(),
+                anyString()
+        )).thenReturn(true);
+
+        when(paymentService.getClaimedPaymentForRecovery(
+                eq(firstReference),
+                anyString()
+        )).thenThrow(new RuntimeException("Database lookup failed"));
+
+        when(paymentService.getClaimedPaymentForRecovery(
+                eq(secondReference),
+                anyString()
+        )).thenReturn(payment);
+
+        recoveryWorker.recoverPayments();
+
+        verify(walletClient).debit(
+                101L,
+                new BigDecimal("100.00"),
+                "INR",
+                secondReference
+        );
+
+        verify(paymentService).completeRecovery(
+                eq(secondReference),
+                anyString(),
+                eq(PaymentStatus.SUCCESS)
+        );
+
+        verify(paymentService, never()).completeRecovery(
+                eq(firstReference),
+                anyString(),
+                any()
+        );
     }
 
     @Test
@@ -132,5 +181,75 @@ class PaymentRecoveryWorkerTest {
                 eq("PAY-TEST-001"),
                 anyString()
         )).thenReturn(payment);
+    }
+
+    @Test
+    void shouldHandleExceptionWhenFetchingRecoveryCandidatesFails() {
+
+        when(paymentService.findRecoveryCandidates())
+                .thenThrow(new RuntimeException("Database unavailable"));
+
+        assertDoesNotThrow(() -> recoveryWorker.recoverPayments());
+
+        verifyNoInteractions(walletClient);
+    }
+
+    @Test
+    void shouldHandleNullRecoveryCandidatesSafely() {
+
+        when(paymentService.findRecoveryCandidates())
+                .thenReturn(null);
+
+        assertDoesNotThrow(() -> recoveryWorker.recoverPayments());
+
+        verifyNoInteractions(walletClient);
+        verify(paymentService, never())
+                .claimPaymentForRecovery(anyString(), anyString());
+    }
+
+    @Test
+    void shouldContinueProcessingNextPaymentWhenClaimFails() {
+
+        String firstReference = "PAY-TEST-FAIL";
+        String secondReference = "PAY-TEST-002";
+
+        payment.setPaymentReference(secondReference);
+
+        when(paymentService.findRecoveryCandidates())
+                .thenReturn(List.of(firstReference, secondReference));
+
+        when(paymentService.claimPaymentForRecovery(
+                eq(firstReference),
+                anyString()
+        )).thenThrow(new RuntimeException("Claim operation failed"));
+
+        when(paymentService.claimPaymentForRecovery(
+                eq(secondReference),
+                anyString()
+        )).thenReturn(true);
+
+        when(paymentService.getClaimedPaymentForRecovery(
+                eq(secondReference),
+                anyString()
+        )).thenReturn(payment);
+
+        recoveryWorker.recoverPayments();
+
+        verify(paymentService).getClaimedPaymentForRecovery(
+                eq(secondReference),
+                anyString()
+        );
+
+        verify(walletClient).debit(
+                101L,
+                new BigDecimal("100.00"),
+                "INR",
+                secondReference
+        );
+
+        verify(paymentService, never()).getClaimedPaymentForRecovery(
+                eq(firstReference),
+                anyString()
+        );
     }
 }

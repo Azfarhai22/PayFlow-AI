@@ -39,7 +39,7 @@ public class AuthController {
         );
 
         RegisterResponse response = new RegisterResponse(
-                user.getId(),
+                user.getPublicId(),
                 user.getFullName(),
                 user.getEmail(),
                 user.getCreatedAt()
@@ -59,6 +59,7 @@ public class AuthController {
 
         String accessToken = jwtService.geneerateToken(
                 user.getId(),
+                user.getPublicId(),
                 user.getEmail()
         );
 
@@ -67,7 +68,7 @@ public class AuthController {
                 .getToken();
 
         LoginResponse response = new LoginResponse(
-                user.getId(),
+                user.getPublicId(),
                 user.getFullName(),
                 user.getEmail(),
                 accessToken,

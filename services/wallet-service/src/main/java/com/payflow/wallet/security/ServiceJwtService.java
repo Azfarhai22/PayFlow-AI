@@ -30,6 +30,16 @@ public class ServiceJwtService {
                 .parseSignedClaims(token)
                 .getPayload();
 
+        if (claims.getExpiration() == null) {
+            throw new IllegalArgumentException("Service token expiration is required");
+        }
+
+        if (claims.getIssuedAt() == null) {
+            throw new IllegalArgumentException(
+                    "Service token issued-at claim is required"
+            );
+        }
+
         if (!"service".equals(claims.get("tokenType", String.class))) {
             throw new IllegalArgumentException("Invalid service token type");
         }

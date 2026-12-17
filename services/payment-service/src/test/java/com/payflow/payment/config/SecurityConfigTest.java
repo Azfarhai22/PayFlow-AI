@@ -15,6 +15,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -74,6 +76,10 @@ class SecurityConfigTest {
 
         when(jwtService.extractUserId("access-token"))
                 .thenReturn(101L);
+        when(jwtService.extractPublicUserId("access-token"))
+                .thenReturn(UUID.fromString(
+                        "550e8400-e29b-41d4-a716-446655440000"
+                ));
         when(paymentService.getPaymentByReference("test-reference", 101L))
                 .thenThrow(new PaymentNotFoundException("Payment not found"));
 
@@ -84,5 +90,6 @@ class SecurityConfigTest {
 
         verify(jwtService).isAccessToken("access-token");
         verify(jwtService).extractUserId("access-token");
+        verify(jwtService).extractPublicUserId("access-token");
     }
 }

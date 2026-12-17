@@ -156,4 +156,89 @@ public class JwtAuthenticationFilterTest {
         verify(filterChain).filter(exchange);
     }
 
+    @Test
+    void shouldRejectRequestWithBasicAuthorization() {
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/auth/profile")
+                        .header("Authorization", "Basic dXNlcjpwYXNz")
+                        .build()
+        );
+
+        jwtAuthenticationFilter.filter(exchange, filterChain).block();
+
+        assertEquals(
+                HttpStatus.UNAUTHORIZED,
+                exchange.getResponse().getStatusCode()
+        );
+
+        verifyNoInteractions(jwtService);
+        verifyNoInteractions(filterChain);
+    }
+
+    @Test
+    void shouldRejectEmptyBearerToken() {
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/auth/profile")
+                        .header("Authorization", "Bearer ")
+                        .build()
+        );
+
+        jwtAuthenticationFilter.filter(exchange, filterChain).block();
+
+        assertEquals(
+                HttpStatus.UNAUTHORIZED,
+                exchange.getResponse().getStatusCode()
+        );
+
+        verifyNoInteractions(jwtService);
+        verifyNoInteractions(filterChain);
+    }
+
+    @Test
+    void shouldAllowRegisterWithoutAccessToken() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/v1/auth/register").build()
+        );
+
+        when(filterChain.filter(any()))
+                .thenReturn(Mono.empty());
+
+        jwtAuthenticationFilter.filter(exchange, filterChain).block();
+
+        verify(filterChain).filter(exchange);
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void shouldAllowRefreshWithoutAccessToken() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/v1/auth/refresh").build()
+        );
+
+        when(filterChain.filter(any()))
+                .thenReturn(Mono.empty());
+
+        jwtAuthenticationFilter.filter(exchange, filterChain).block();
+
+        verify(filterChain).filter(exchange);
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void shouldAllowLogoutWithoutAccessToken() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/v1/auth/logout").build()
+        );
+
+        when(filterChain.filter(any()))
+                .thenReturn(Mono.empty());
+
+        jwtAuthenticationFilter.filter(exchange, filterChain).block();
+
+        verify(filterChain).filter(exchange);
+        verifyNoInteractions(jwtService);
+    }
+
 }

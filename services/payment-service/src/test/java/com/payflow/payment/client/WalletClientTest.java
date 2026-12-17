@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
@@ -111,6 +112,24 @@ class WalletClientTest {
     }
 
     @Test
+    void shouldKeepOutcomeUnknownWhenConflictResponseIsMalformedJson() {
+        mockServer.expect(requestTo(
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
+                ))
+                .andRespond(withStatus(HttpStatus.CONFLICT)
+                        .body("not-valid-json"));
+
+        assertThrows(
+                WalletOutcomeUnknownException.class,
+                () -> walletClient.debit(
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
+                )
+        );
+
+        mockServer.verify();
+    }
+
+    @Test
     void shouldKeepOutcomeUnknownWhenWalletIsStillProcessing() {
         mockServer.expect(requestTo(
                         "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
@@ -166,12 +185,67 @@ class WalletClientTest {
     }
 
     @Test
-    void shouldKeepOutcomeUnknownWhenConflictHasNoKnownErrorCode() {
+    void shouldRejectDebitWhenWalletReturnsNotFound() {
         mockServer.expect(requestTo(
                         "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
                 ))
-                .andRespond(withStatus(HttpStatus.CONFLICT)
-                        .body("{\"status\":409,\"message\":\"Request is still being processed\"}"));
+                .andRespond(withStatus(HttpStatus.NOT_FOUND)
+                        .body("{\"status\":404,\"message\":\"Wallet not found\"}"));
+
+        assertThrows(
+                WalletDebitRejectedException.class,
+                () -> walletClient.debit(
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
+                )
+        );
+
+        mockServer.verify();
+    }
+
+    @Test
+    void shouldGenerateServiceTokenWithCorrectDebitDetails() {
+        mockServer.expect(requestTo(
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
+                ))
+                .andRespond(withSuccess());
+
+        assertDoesNotThrow(() -> walletClient.debit(
+                USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
+        ));
+
+        verify(serviceTokenService).generateWalletDebitToken(
+                USER_ID,
+                PAYMENT_REFERENCE,
+                AMOUNT,
+                CURRENCY
+        );
+
+        mockServer.verify();
+    }
+
+    @Test
+    void shouldKeepOutcomeUnknownWhenWalletReturnsUnauthorized() {
+        mockServer.expect(requestTo(
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
+                ))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        assertThrows(
+                WalletOutcomeUnknownException.class,
+                () -> walletClient.debit(
+                        USER_ID, AMOUNT, CURRENCY, PAYMENT_REFERENCE
+                )
+        );
+
+        mockServer.verify();
+    }
+
+    @Test
+    void shouldKeepOutcomeUnknownWhenWalletReturnsForbidden() {
+        mockServer.expect(requestTo(
+                        "http://localhost:8082/internal/v1/wallets/1/debit?amount=500.00&currency=INR"
+                ))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN));
 
         assertThrows(
                 WalletOutcomeUnknownException.class,

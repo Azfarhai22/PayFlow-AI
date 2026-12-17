@@ -137,6 +137,10 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public List<Payment> getUserPayments(Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new IllegalArgumentException("Invalid user id");
+        }
+
         return paymentRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
 

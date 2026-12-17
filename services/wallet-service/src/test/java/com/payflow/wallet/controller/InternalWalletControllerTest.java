@@ -2,6 +2,7 @@ package com.payflow.wallet.controller;
 
 import com.payflow.wallet.config.SecurityConfig;
 import com.payflow.wallet.entity.Wallet;
+import com.payflow.wallet.exception.WalletNotFoundException;
 import com.payflow.wallet.idempotency.IdempotencyService;
 import com.payflow.wallet.security.JwtService;
 import com.payflow.wallet.security.ServiceJwtService;
@@ -18,7 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.util.function.Supplier;
 
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -103,6 +105,25 @@ class InternalWalletControllerTest {
                         .param("currency", "INR")
                         .header("Idempotency-Key", "PAY-123")
                         .header("Authorization", "Bearer invalid-token")
+        ).andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(walletService);
+        verifyNoInteractions(idempotencyService);
+    }
+
+    @Test
+    void debitWallet_userAccessToken_returnsUnauthorized()
+            throws Exception {
+
+        when(serviceJwtService.validateWalletDebitToken("user-access-token"))
+                .thenThrow(new IllegalArgumentException("Invalid service token"));
+
+        mockMvc.perform(
+                post("/internal/v1/wallets/101/debit")
+                        .param("amount", "100.00")
+                        .param("currency", "INR")
+                        .header("Idempotency-Key", "PAY-123")
+                        .header("Authorization", "Bearer user-access-token")
         ).andExpect(status().isUnauthorized());
 
         verifyNoInteractions(walletService);
@@ -214,6 +235,46 @@ class InternalWalletControllerTest {
                 eq("request-hash"),
                 any(Supplier.class),
                 eq(Wallet.class)
+        );
+    }
+
+    @Test
+    void debitWallet_walletNotFound_returnsNotFound()
+            throws Exception {
+
+        when(idempotencyService.generateRequestHash(
+                eq("DEBIT"),
+                eq(101L),
+                eq(new BigDecimal("100.00")),
+                eq("INR")
+        )).thenReturn("request-hash");
+
+        when(idempotencyService.executeIdempotently(
+                eq(101L),
+                eq("PAY-123"),
+                eq("request-hash"),
+                any(Supplier.class),
+                eq(Wallet.class)
+        )).thenAnswer(invocation -> {
+            Supplier<?> operation = invocation.getArgument(3);
+            return operation.get();
+        });
+
+        when(walletService.debitWallet(
+                101L,
+                new BigDecimal("100.00"),
+                "INR"
+        )).thenThrow(new WalletNotFoundException(
+                "Wallet not found for user: 101"
+        ));
+
+        mockMvc.perform(validDebitRequest())
+                .andExpect(status().isNotFound());
+
+        verify(walletService).debitWallet(
+                101L,
+                new BigDecimal("100.00"),
+                "INR"
         );
     }
 }

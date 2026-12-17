@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -22,17 +23,30 @@ public class JwtService {
 
     public Claims validateToken(String token) {
         return Jwts.parser()
-                .verifyWith( getSigningKey() )
+                .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
     }
+
     public boolean isAccessToken(String token) {
         Claims claims = validateToken(token);
-
         String tokenType = claims.get("tokenType", String.class);
+        Object userIdClaim = claims.get("userId");
+        String publicUserIdClaim = claims.get("publicUserId", String.class);
 
-        return "access".equals(tokenType);
+        if (!(userIdClaim instanceof Number) || !(publicUserIdClaim instanceof String)) {
+            return false;
+        }
+
+        long userId;
+        try {
+            userId = Long.parseLong(userIdClaim.toString());
+            UUID.fromString(publicUserIdClaim);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        return "access".equals(tokenType) && userId > 0;
     }
-
 }

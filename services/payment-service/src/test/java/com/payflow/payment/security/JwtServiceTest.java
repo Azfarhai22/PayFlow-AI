@@ -14,6 +14,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JwtServiceTest {
 
+    private static final String PUBLIC_USER_ID =
+            "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101";
+
     private JwtService jwtService;
     private SecretKey signingKey;
     private String secret;
@@ -37,6 +40,7 @@ class JwtServiceTest {
         return Jwts.builder()
                 .subject("1")
                 .claim("userId", 1L)
+                .claim("publicUserId", PUBLIC_USER_ID)
                 .claim("tokenType", tokenType)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 60000))
@@ -63,6 +67,7 @@ class JwtServiceTest {
         String token = Jwts.builder()
                 .subject("1")
                 .claim("userId", 1L)
+                .claim("publicUserId", PUBLIC_USER_ID)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 60000))
                 .signWith(signingKey)
@@ -79,6 +84,61 @@ class JwtServiceTest {
     }
 
     @Test
+    void shouldRejectExpiredAccessToken() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("userId", 1L)
+                .claim("publicUserId", PUBLIC_USER_ID)
+                .claim("tokenType", "access")
+                .issuedAt(new Date(System.currentTimeMillis() - 120000))
+                .expiration(new Date(System.currentTimeMillis() - 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertThrows(
+                Exception.class,
+                () -> jwtService.isAccessToken(token)
+        );
+    }
+
+    @Test
+    void shouldRejectMalformedToken() {
+        assertThrows(
+                Exception.class,
+                () -> jwtService.isAccessToken("not-a-valid-jwt")
+        );
+    }
+
+    @Test
+    void shouldRejectTokenWithoutUserId() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("publicUserId", PUBLIC_USER_ID)
+                .claim("tokenType", "access")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectMalformedUserId() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("userId", "abc")
+                .claim("publicUserId", PUBLIC_USER_ID)
+                .claim("tokenType", "access")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
     void shouldRejectTokenWithInvalidSignature() {
         String token = generateToken("access");
 
@@ -88,6 +148,7 @@ class JwtServiceTest {
         String invalidToken = Jwts.builder()
                 .subject("1")
                 .claim("userId", 1L)
+                .claim("publicUserId", PUBLIC_USER_ID)
                 .claim("tokenType", "access")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 60000))
@@ -99,5 +160,33 @@ class JwtServiceTest {
                 () -> jwtService.isAccessToken(invalidToken)
         );
     }
-}
 
+    @Test
+    void shouldRejectTokenMissingPublicUserId() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("userId", 1L)
+                .claim("tokenType", "access")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithInvalidPublicUserId() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("userId", 1L)
+                .claim("publicUserId", "not-a-uuid")
+                .claim("tokenType", "access")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+}

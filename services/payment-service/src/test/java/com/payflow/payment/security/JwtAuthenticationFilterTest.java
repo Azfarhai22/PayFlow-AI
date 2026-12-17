@@ -10,6 +10,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -72,6 +74,27 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void shouldClearSecurityContextWhenRefreshTokenIsRejected() throws Exception {
+        Authentication existingAuthentication =
+                mock(Authentication.class);
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(existingAuthentication);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer refresh-token");
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtService.isAccessToken("refresh-token")).thenReturn(false);
+
+        filter.doFilter(request, response, new MockFilterChain());
+
+        assertEquals(401, response.getStatus());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
     void shouldRejectInvalidJwt() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer invalid-token");
@@ -104,6 +127,22 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void shouldRejectNegativeUserId() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer access-token");
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtService.isAccessToken("access-token")).thenReturn(true);
+        when(jwtService.extractUserId("access-token")).thenReturn(-101L);
+
+        filter.doFilter(request, response, new MockFilterChain());
+
+        assertEquals(401, response.getStatus());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
     void shouldAuthenticateValidAccessToken() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer access-token");
@@ -113,6 +152,7 @@ class JwtAuthenticationFilterTest {
 
         when(jwtService.isAccessToken("access-token")).thenReturn(true);
         when(jwtService.extractUserId("access-token")).thenReturn(101L);
+        when(jwtService.extractPublicUserId("access-token")).thenReturn(UUID.fromString("550e8400-e29b-41d4-a716-446655440000"));
 
         filter.doFilter(request, response, chain);
 
@@ -122,7 +162,10 @@ class JwtAuthenticationFilterTest {
                 SecurityContextHolder.getContext().getAuthentication();
 
         assertNotNull(authentication);
-        assertEquals(101L, authentication.getPrincipal());
+        assertInstanceOf(AuthenticatedUser.class, authentication.getPrincipal());
+        AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
+        assertEquals(101L, principal.userId());
+        assertEquals(UUID.fromString("550e8400-e29b-41d4-a716-446655440000"), principal.publicUserId());
         assertTrue(authentication.isAuthenticated());
 
         verify(jwtService).isAccessToken("access-token");

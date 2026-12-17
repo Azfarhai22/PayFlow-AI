@@ -13,16 +13,23 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
 class AuthControllerTest {
+
+    private static final UUID PUBLIC_USER_ID =
+            UUID.fromString("d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,6 +53,7 @@ class AuthControllerTest {
         );
 
         user.setId(1L);
+        ReflectionTestUtils.setField(user, "publicId", PUBLIC_USER_ID);
 
         when(userService.registerUser(
                 "Azfar",
@@ -63,7 +71,7 @@ class AuthControllerTest {
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.id").value(PUBLIC_USER_ID.toString()))
                 .andExpect(jsonPath("$.fullName").value("Azfar"))
                 .andExpect(jsonPath("$.email").value("azfar@example.com"));
 
@@ -85,6 +93,7 @@ class AuthControllerTest {
         );
 
         user.setId(1L);
+        ReflectionTestUtils.setField(user, "publicId", PUBLIC_USER_ID);
 
         when(userService.authenticateUser(
                 "azfar@example.com",
@@ -93,6 +102,7 @@ class AuthControllerTest {
 
         when(jwtService.geneerateToken(
                 1L,
+                PUBLIC_USER_ID,
                 "azfar@example.com"
         )).thenReturn("mock-access-token");
 
@@ -114,7 +124,7 @@ class AuthControllerTest {
                             }
                             """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.id").value(PUBLIC_USER_ID.toString()))
                 .andExpect(jsonPath("$.fullName").value("Azfar"))
                 .andExpect(jsonPath("$.email").value("azfar@example.com"))
                 .andExpect(jsonPath("$.accessToken").value("mock-access-token"))
@@ -128,6 +138,7 @@ class AuthControllerTest {
 
         verify(jwtService).geneerateToken(
                 1L,
+                PUBLIC_USER_ID,
                 "azfar@example.com"
         );
 
@@ -260,5 +271,23 @@ class AuthControllerTest {
         verify(jwtService).isRefreshToken("invalid-access-token");
 
         verifyNoInteractions(refreshTokenService);
+    }
+
+    @Test
+    void shouldRejectGetRequestsToPublicAuthEndpoints() throws Exception {
+
+        mockMvc.perform(get("/api/v1/auth/register"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/login"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/refresh"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/logout"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(userService, jwtService, refreshTokenService);
     }
 }

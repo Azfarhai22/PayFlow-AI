@@ -1,15 +1,23 @@
 package com.payflow.identity.dto;
 
+import java.util.UUID;
+
 public class LoginResponse {
 
-    private Long id;
+    private UUID id;
     private String fullName;
     private String email;
     private String accessToken;
     private String tokenType;
     private String refreshToken;
 
-    public LoginResponse(Long id, String fullName, String email, String accessToken, String refreshToken,String tokenType) {
+    public LoginResponse(
+            UUID id,
+            String fullName,
+            String email,
+            String accessToken,
+            String refreshToken,
+            String tokenType) {
         this.id = id;
         this.fullName = fullName;
         this.email = email;
@@ -18,20 +26,11 @@ public class LoginResponse {
         this.tokenType = tokenType;
     }
 
-    public String getRefreshToken() {
-        return refreshToken;
-    }
-
-    public void setRefreshToken(String refreshToken) {
-        this.refreshToken = refreshToken;
-    }
-
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
-
+    public void setId(UUID id) {
         this.id = id;
     }
 
@@ -56,7 +55,6 @@ public class LoginResponse {
     }
 
     public void setAccessToken(String accessToken) {
-
         this.accessToken = accessToken;
     }
 
@@ -68,5 +66,11 @@ public class LoginResponse {
         this.tokenType = tokenType;
     }
 
-    
+    public String getRefreshToken() {
+        return refreshToken;
+    }
+
+    public void setRefreshToken(String refreshToken) {
+        this.refreshToken = refreshToken;
+    }
 }

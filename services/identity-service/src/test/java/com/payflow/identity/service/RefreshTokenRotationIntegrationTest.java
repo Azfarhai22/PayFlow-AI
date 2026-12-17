@@ -85,10 +85,10 @@ class RefreshTokenRotationIntegrationTest {
 
         saveRefreshToken("old-refresh-token", user);
 
-        when(jwtService.generateRefreshToken(user.getId(), user.getEmail()))
+        when(jwtService.generateRefreshToken(user.getId(), user.getPublicId(), user.getEmail()))
                 .thenReturn("new-refresh-token");
 
-        when(jwtService.geneerateToken(user.getId(), user.getEmail()))
+        when(jwtService.geneerateToken(user.getId(), user.getPublicId(), user.getEmail()))
                 .thenReturn("new-access-token");
 
         TokenPair result =
@@ -117,10 +117,10 @@ class RefreshTokenRotationIntegrationTest {
 
         saveRefreshToken("rollback-refresh-token", user);
 
-        when(jwtService.generateRefreshToken(user.getId(), user.getEmail()))
+        when(jwtService.generateRefreshToken(user.getId(), user.getPublicId(), user.getEmail()))
                 .thenReturn("replacement-refresh-token");
 
-        when(jwtService.geneerateToken(user.getId(), user.getEmail()))
+        when(jwtService.geneerateToken(user.getId(), user.getPublicId(), user.getEmail()))
                 .thenThrow(new IllegalStateException(
                         "Access token generation failed"
                 ));
@@ -156,7 +156,7 @@ class RefreshTokenRotationIntegrationTest {
         CountDownLatch releaseFirstRequest =
                 new CountDownLatch(1);
 
-        when(jwtService.generateRefreshToken(user.getId(), user.getEmail()))
+        when(jwtService.generateRefreshToken(user.getId(), user.getPublicId(), user.getEmail()))
                 .thenReturn("concurrent-new-refresh-token");
 
         try {
@@ -173,6 +173,7 @@ class RefreshTokenRotationIntegrationTest {
 
             }).when(jwtService).geneerateToken(
                     user.getId(),
+                    user.getPublicId(),
                     user.getEmail()
             );
 
@@ -243,7 +244,10 @@ class RefreshTokenRotationIntegrationTest {
                 "encoded-test-password"
         );
 
-        return userRepository.saveAndFlush(user);
+        User persistedUser = userRepository.saveAndFlush(user);
+        assertNotNull(persistedUser.getPublicId(),
+                "A public UUID must be assigned when a user is persisted");
+        return persistedUser;
     }
 
     private void saveRefreshToken(String token, User user) {
