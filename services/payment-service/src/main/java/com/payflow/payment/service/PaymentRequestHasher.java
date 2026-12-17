@@ -12,29 +12,33 @@ import java.util.HexFormat;
 public class PaymentRequestHasher {
 
     public String hash(PaymentRequest request) {
-        String amount = request.amount()
-                .stripTrailingZeros()
-                .toPlainString();
-
-        String currency = request.currency();
-        String description = request.description();
-        String paymentMethod = request.paymentMethod().name();
-
         String canonicalRequest =
-                encode(amount) +
-                encode(currency) +
-                encode(description) +
-                encode(paymentMethod);
+                encode(request.amount().stripTrailingZeros().toPlainString()) +
+                encode(request.currency()) +
+                encode(request.description()) +
+                encode(request.paymentMethod().name());
 
+        return sha256(canonicalRequest);
+    }
+
+    /**
+     * Supports idempotent retries for records created before payment methods
+     * were added to the canonical request.
+     */
+    public String hashLegacy(PaymentRequest request) {
+        String canonicalRequest =
+                encode(request.amount().stripTrailingZeros().toPlainString()) +
+                encode(request.currency()) +
+                encode(request.description());
+
+        return sha256(canonicalRequest);
+    }
+
+    private String sha256(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-
-            byte[] hash = digest.digest(
-                    canonicalRequest.getBytes(StandardCharsets.UTF_8)
-            );
-
+            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
-
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 algorithm unavailable", exception);
         }
@@ -44,7 +48,6 @@ public class PaymentRequestHasher {
         if (value == null) {
             return "-1:";
         }
-
         return value.length() + ":" + value;
     }
 }
