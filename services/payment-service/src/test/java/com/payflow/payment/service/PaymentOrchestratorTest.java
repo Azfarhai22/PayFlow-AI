@@ -3,6 +3,7 @@ package com.payflow.payment.service;
 import com.payflow.payment.client.WalletClient;
 import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.WalletDebitRejectedException;
 import com.payflow.payment.exception.WalletOutcomeUnknownException;
@@ -229,6 +230,27 @@ class PaymentOrchestratorTest {
         );
 
         assertEquals(PaymentStatus.SUCCESS, result.getStatus());
+    }
+
+    @Test
+    void shouldRejectUnenabledPaymentMethodWithoutCallingWallet() {
+        PaymentRequest upiRequest = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Test UPI payment",
+                PaymentMethod.UPI
+        );
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                UnsupportedOperationException.class,
+                () -> paymentOrchestrator.initiatePayment(
+                        USER_ID,
+                        upiRequest,
+                        IDEMPOTENCY_KEY
+                )
+        );
+
+        verifyNoInteractions(paymentService, walletClient);
     }
 
     private Payment createPayment(PaymentStatus status) {
