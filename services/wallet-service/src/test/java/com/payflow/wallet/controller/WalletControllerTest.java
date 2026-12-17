@@ -5,6 +5,7 @@ import com.payflow.wallet.dto.WalletResponse;
 import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.idempotency.IdempotencyService;
 import com.payflow.wallet.security.JwtService;
+import java.util.UUID;
 import com.payflow.wallet.security.ServiceJwtService;
 import com.payflow.wallet.service.WalletService;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,7 @@ class WalletControllerTest {
     private void authenticate() {
         when(jwtService.isAccessToken(TOKEN)).thenReturn(true);
         when(jwtService.extractUserId(TOKEN)).thenReturn(USER_ID);
+        when(jwtService.extractPublicUserId(TOKEN)).thenReturn(UUID.fromString("550e8400-e29b-41d4-a716-446655440000"));
     }
 
     private Wallet createWallet() {
