@@ -15,7 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.time.LocalDateTime;
+import java.time.LocalDateTime;\nimport java.util.UUID;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,7 +49,7 @@ class RefreshTokenServiceTest {
     @Test
     void shouldCreateRefreshToken() {
 
-        when(user.getId()).thenReturn(1L);
+        when(user.getId()).thenReturn(1L);\n        when(user.getPublicId()).thenReturn(PUBLIC_USER_ID);
         when(user.getEmail()).thenReturn("test@example.com");
 
         when(jwtService.generateRefreshToken(
