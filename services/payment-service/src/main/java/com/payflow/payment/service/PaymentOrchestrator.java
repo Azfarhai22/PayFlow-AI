@@ -4,6 +4,7 @@ package com.payflow.payment.service;
 import com.payflow.payment.client.WalletClient;
 import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.WalletDebitRejectedException;
 import com.payflow.payment.exception.WalletOutcomeUnknownException;
@@ -28,6 +29,13 @@ public class PaymentOrchestrator {
             PaymentRequest request,
             String idempotencyKey
     ) {
+        if (request != null && request.paymentMethod() != PaymentMethod.WALLET) {
+            throw new UnsupportedOperationException(
+                    "Payment method " + request.paymentMethod()
+                            + " is not enabled yet"
+            );
+        }
+
         Payment payment = paymentService.createPayment(
                 userId,
                 request,
