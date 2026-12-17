@@ -35,6 +35,7 @@ public class RefreshTokenService {
 
         String token = jwtService.generateRefreshToken(
                 user.getId(),
+                user.getPublicId(),
                 user.getEmail()
         );
 
