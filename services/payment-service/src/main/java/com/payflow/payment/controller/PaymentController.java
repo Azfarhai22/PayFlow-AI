@@ -36,6 +36,7 @@ public class PaymentController {
             @Valid @RequestBody PaymentRequest request,
             @RequestHeader("Idempotency-Key") String idempotency
     ) {
+        Long userId = authenticatedUser.userId();
         Payment payment = paymentOrchestrator.initiatePayment(
                 userId,
                 request,
@@ -51,6 +52,7 @@ public class PaymentController {
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @PathVariable String paymentReference
     ) {
+        Long userId = authenticatedUser.userId();
         return ResponseEntity.ok(
                 PaymentResponse.from(
                         paymentService.getPaymentByReference(
@@ -65,6 +67,7 @@ public class PaymentController {
     public ResponseEntity<List<PaymentResponse>> getUserPayments(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
+        Long userId = authenticatedUser.userId();
         List<PaymentResponse> payments = paymentService.getUserPayments(userId)
                 .stream()
                 .map(PaymentResponse::from)
