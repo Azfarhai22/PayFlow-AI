@@ -73,12 +73,13 @@ public class RefreshTokenService {
         currentToken.setRevoked(true);
         refreshTokenRepository.save(currentToken);
 
-        // Generate the replacement refresh token.
+        // Generate the replacement refresh token with the same user identity.
         RefreshToken newRefreshToken = createRefreshToken(user);
 
         // Generate access token before the transaction commits.
         String newAccessToken = jwtService.geneerateToken(
                 user.getId(),
+                user.getPublicId(),
                 user.getEmail()
         );
 
