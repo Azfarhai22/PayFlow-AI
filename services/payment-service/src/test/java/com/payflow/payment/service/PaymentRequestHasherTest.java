@@ -106,7 +106,7 @@ class PaymentRequestHasherTest {
                 "Test payment"
         );
 
-        assertEquals(hasher.hashLegacy(request), hasher.hashLegacy(request));
+        assertNotEquals(hasher.hash(request), hasher.hashLegacy(request));
     }
 
     @Test
