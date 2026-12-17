@@ -8,6 +8,7 @@ import com.payflow.wallet.entity.Wallet;
 import com.payflow.wallet.entity.WalletTransaction;
 import com.payflow.wallet.idempotency.IdempotencyService;
 import com.payflow.wallet.service.WalletService;
+import com.payflow.wallet.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -43,7 +44,7 @@ public class WalletController {
 
     @PostMapping
     public WalletResponse createWallet(
-            @AuthenticationPrincipal Long authenticatedUserId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @Valid @RequestBody CreateWalletRequest request
     ) {
 
@@ -56,7 +57,7 @@ public class WalletController {
 
     @GetMapping("/{userId}")
     public WalletResponse getWallet(
-            @AuthenticationPrincipal Long authenticatedUserId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @PathVariable Long userId
     ) {
 
@@ -69,7 +70,7 @@ public class WalletController {
 
     @PostMapping("/{userId}/credit")
     public WalletResponse creditWallet(
-            @AuthenticationPrincipal Long authenticatedUserId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @PathVariable Long userId,
             @RequestParam
             @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
@@ -102,7 +103,7 @@ public class WalletController {
 
     @PostMapping("/{userId}/debit")
     public WalletResponse debitWallet(
-            @AuthenticationPrincipal Long authenticatedUserId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @PathVariable Long userId,
             @RequestParam
             @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
@@ -141,7 +142,7 @@ public class WalletController {
 
     @GetMapping("/{userId}/transactions")
     public Page<WalletTransactionResponse> getTransactionHistory(
-            @AuthenticationPrincipal Long authenticatedUserId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @PathVariable Long userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
