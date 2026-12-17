@@ -12,8 +12,7 @@ import java.util.UUID;
 
 @Service
 public class JwtService {
-
-    @Value("${jwt.secret}")
+    @Value("\${jwt.secret}")
     private String secretKey;
 
     private SecretKey getSigningKey() {
@@ -22,11 +21,8 @@ public class JwtService {
     }
 
     public Claims validateToken(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return Jwts.parser().verifyWith(getSigningKey()).build()
+                .parseSignedClaims(token).getPayload();
     }
 
     public boolean isAccessToken(String token) {
@@ -34,24 +30,21 @@ public class JwtService {
         String tokenType = claims.get("tokenType", String.class);
         Object userIdClaim = claims.get("userId");
         String publicUserIdClaim = claims.get("publicUserId", String.class);
-
-        if (!(userIdClaim instanceof Number) || publicUserIdClaim == null) {
-            return false;
-        }
-
-        long userId;
+        if (!(userIdClaim instanceof Number) || publicUserIdClaim == null) return false;
         try {
-            userId = Long.parseLong(userIdClaim.toString());
+            long userId = Long.parseLong(userIdClaim.toString());
             UUID.fromString(publicUserIdClaim);
+            return "access".equals(tokenType) && userId > 0;
         } catch (IllegalArgumentException exception) {
             return false;
         }
-
-        return "access".equals(tokenType) && userId > 0;
     }
 
     public Long extractUserId(String token) {
-        Claims claims = validateToken(token);
-        return claims.get("userId", Long.class);
+        return validateToken(token).get("userId", Long.class);
+    }
+
+    public UUID extractPublicUserId(String token) {
+        return UUID.fromString(validateToken(token).get("publicUserId", String.class));
     }
 }
