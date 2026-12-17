@@ -8,6 +8,7 @@ import com.payflow.payment.exception.GlobalExceptionHandler;
 import com.payflow.payment.exception.IdempotencyConflictException;
 import com.payflow.payment.exception.PaymentNotFoundException;
 import com.payflow.payment.security.JwtService;
+import com.payflow.payment.security.AuthenticatedUser;
 import com.payflow.payment.service.PaymentOrchestrator;
 import com.payflow.payment.service.PaymentService;
 import org.junit.jupiter.api.AfterEach;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
