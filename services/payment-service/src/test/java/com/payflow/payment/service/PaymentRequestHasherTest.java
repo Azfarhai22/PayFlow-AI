@@ -2,6 +2,7 @@
 package com.payflow.payment.service;
 
 import com.payflow.payment.dto.PaymentRequest;
+import com.payflow.payment.entity.PaymentMethod;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -77,5 +78,35 @@ class PaymentRequestHasherTest {
         );
 
         assertNotEquals(hasher.hash(first), hasher.hash(second));
+    }
+    @Test
+    void shouldGenerateDifferentHashForDifferentPaymentMethod() {
+        PaymentRequest walletRequest = new PaymentRequest(
+                new java.math.BigDecimal("500.00"),
+                "INR",
+                "Test payment",
+                PaymentMethod.WALLET
+        );
+
+        PaymentRequest upiRequest = new PaymentRequest(
+                new java.math.BigDecimal("500.00"),
+                "INR",
+                "Test payment",
+                PaymentMethod.UPI
+        );
+
+        assertNotEquals(hasher.hash(walletRequest), hasher.hash(upiRequest));
+    }
+
+    @Test
+    void shouldDefaultMissingPaymentMethodToWallet() {
+        PaymentRequest request = new PaymentRequest(
+                new java.math.BigDecimal("500.00"),
+                "INR",
+                "Test payment",
+                null
+        );
+
+        assertEquals(PaymentMethod.WALLET, request.paymentMethod());
     }
 }
