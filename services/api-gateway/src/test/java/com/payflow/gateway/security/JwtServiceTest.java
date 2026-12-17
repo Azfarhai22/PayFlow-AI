@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.crypto.SecretKey;
-import java.util.Date;\nimport java.util.UUID;
+import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,7 +51,8 @@ class JwtServiceTest {
         }
 
         if (userId != null) {
-            builder.claim("userId", userId);\n            builder.claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
+            builder.claim("userId", userId);
+            builder.claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
         }
 
         return builder
@@ -191,6 +192,7 @@ class JwtServiceTest {
                 .expiration(new Date(System.currentTimeMillis() + 60000))
                 .claim("tokenType", "access")
                 .claim("userId", "abc")
+                .claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101")
                 .signWith(signingKey)
                 .compact();
 
@@ -205,6 +207,36 @@ class JwtServiceTest {
                 .expiration(new Date(System.currentTimeMillis() + 60000))
                 .claim("tokenType", "access")
                 .claim("userId", "9223372036854775808")
+                .claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101")
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithMissingPublicUserId() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", 123L)
+                .signWith(signingKey)
+                .compact();
+
+        assertFalse(jwtService.isAccessToken(token));
+    }
+
+    @Test
+    void shouldRejectTokenWithInvalidPublicUserId() {
+        String token = Jwts.builder()
+                .subject("user@example.com")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("tokenType", "access")
+                .claim("userId", 123L)
+                .claim("publicUserId", "not-a-uuid")
                 .signWith(signingKey)
                 .compact();
 
