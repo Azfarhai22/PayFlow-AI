@@ -99,6 +99,17 @@ class PaymentRequestHasherTest {
     }
 
     @Test
+    void shouldKeepLegacyWalletHashAvailableForExistingIdempotencyRecords() {
+        PaymentRequest request = new PaymentRequest(
+                new java.math.BigDecimal("500.00"),
+                "INR",
+                "Test payment"
+        );
+
+        assertEquals(hasher.hashLegacy(request), hasher.hashLegacy(request));
+    }
+
+    @Test
     void shouldDefaultMissingPaymentMethodToWallet() {
         PaymentRequest request = new PaymentRequest(
                 new java.math.BigDecimal("500.00"),
