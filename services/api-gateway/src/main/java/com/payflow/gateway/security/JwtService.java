@@ -33,7 +33,7 @@ public class JwtService {
         Claims claims = validateToken(token);
         String tokenType = claims.get("tokenType", String.class);
         Object userIdClaim = claims.get("userId");
-        String publicUserIdClaim = claims.get("publicUserId");
+        String publicUserIdClaim = claims.get("publicUserId", String.class);
 
         if (!(userIdClaim instanceof Number) || !(publicUserIdClaim instanceof String)) {
             return false;
