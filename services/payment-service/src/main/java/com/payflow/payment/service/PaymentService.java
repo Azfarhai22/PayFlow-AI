@@ -84,7 +84,11 @@ public class PaymentService {
                             "Idempotency record not found after conflict"
                     ));
 
-            if (!existingRecord.getRequestHash().equals(requestHash)) {
+            boolean matchesCurrentRequest = existingRecord.getRequestHash().equals(requestHash);
+            boolean matchesLegacyWalletRequest = paymentMethod == PaymentMethod.WALLET
+                    && existingRecord.getRequestHash().equals(requestHasher.hashLegacy(request));
+
+            if (!matchesCurrentRequest && !matchesLegacyWalletRequest) {
                 throw new IdempotencyConflictException(
                         "Idempotency key already used with different request"
                 );
