@@ -30,7 +30,7 @@ public class PaymentOrchestrator {
             String idempotencyKey
     ) {
         if (request != null && request.paymentMethod() != PaymentMethod.WALLET) {
-            throw new UnsupportedOperationException(
+            throw new IllegalArgumentException(
                     "Payment method " + request.paymentMethod()
                             + " is not enabled yet"
             );
