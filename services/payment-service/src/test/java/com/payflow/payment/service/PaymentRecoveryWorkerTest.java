@@ -44,7 +44,7 @@ class PaymentRecoveryWorkerTest {
         payment.setCurrency("INR");
         payment.setStatus(PaymentStatus.PROCESSING);
         payment.setPaymentMethod(PaymentMethod.WALLET);
-        when(adapterRegistry.getRequiredAdapter(PaymentMethod.WALLET))
+        lenient().when(adapterRegistry.getRequiredAdapter(PaymentMethod.WALLET))
                 .thenReturn(walletAdapter);
     }
 
