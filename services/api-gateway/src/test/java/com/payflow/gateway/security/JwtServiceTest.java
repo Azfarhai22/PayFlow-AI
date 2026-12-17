@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.crypto.SecretKey;
-import java.util.Date;
+import java.util.Date;\nimport java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,7 +51,7 @@ class JwtServiceTest {
         }
 
         if (userId != null) {
-            builder.claim("userId", userId);
+            builder.claim("userId", userId);\n            builder.claim("publicUserId", "d9a8b75e-4b16-4f5c-a2d7-3b92b7b9e101");
         }
 
         return builder
