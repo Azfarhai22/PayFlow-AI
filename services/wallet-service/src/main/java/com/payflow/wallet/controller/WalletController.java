@@ -48,6 +48,7 @@ public class WalletController {
             @Valid @RequestBody CreateWalletRequest request
     ) {
 
+        Long authenticatedUserId = authenticatedUser.userId();
         validateOwnership(authenticatedUserId, request.getUserId());
 
         Wallet wallet = walletService.createWallet(authenticatedUserId);
@@ -61,6 +62,7 @@ public class WalletController {
             @PathVariable Long userId
     ) {
 
+        Long authenticatedUserId = authenticatedUser.userId();
         validateOwnership(authenticatedUserId, userId);
 
         Wallet wallet = walletService.getWalletByUserId(userId);
@@ -83,6 +85,7 @@ public class WalletController {
             String idempotencyKey
     ) {
 
+        Long authenticatedUserId = authenticatedUser.userId();
         validateOwnership(authenticatedUserId, userId);
 
         String requestHash = idempotencyService.generateRequestHash(
@@ -120,6 +123,7 @@ public class WalletController {
             String idempotencyKey
     ) {
 
+        Long authenticatedUserId = authenticatedUser.userId();
         validateOwnership(authenticatedUserId, userId);
 
         String requestHash = idempotencyService.generateRequestHash(
@@ -148,6 +152,7 @@ public class WalletController {
             @RequestParam(defaultValue = "10") int size
     ) {
 
+        Long authenticatedUserId = authenticatedUser.userId();
         validateOwnership(authenticatedUserId, userId);
 
         if (page < 0 || size < 1 || size > 100) {
