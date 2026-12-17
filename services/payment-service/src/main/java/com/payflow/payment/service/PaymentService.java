@@ -3,6 +3,7 @@ package com.payflow.payment.service;
 
 import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.IdempotencyConflictException;
 import com.payflow.payment.exception.PaymentNotFoundException;
@@ -49,6 +50,9 @@ public class PaymentService {
 
         BigDecimal amount = request.amount();
         String currency = request.currency();
+        PaymentMethod paymentMethod = request.paymentMethod() == null
+                ? PaymentMethod.WALLET
+                : request.paymentMethod();
 
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Payment amount must be greater than zero");
@@ -99,6 +103,7 @@ public class PaymentService {
         payment.setUserId(userId);
         payment.setAmount(amount);
         payment.setCurrency(currency);
+        payment.setPaymentMethod(paymentMethod);
         payment.setStatus(PaymentStatus.PENDING);
         payment.setDescription(request.description());
 
