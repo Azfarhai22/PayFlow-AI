@@ -102,6 +102,7 @@ class AuthControllerTest {
 
         when(jwtService.geneerateToken(
                 1L,
+                PUBLIC_USER_ID,
                 "azfar@example.com"
         )).thenReturn("mock-access-token");
 
@@ -137,6 +138,7 @@ class AuthControllerTest {
 
         verify(jwtService).geneerateToken(
                 1L,
+                PUBLIC_USER_ID,
                 "azfar@example.com"
         );
 
