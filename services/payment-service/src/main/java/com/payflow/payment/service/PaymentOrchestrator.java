@@ -1,7 +1,5 @@
-
 package com.payflow.payment.service;
 
-import com.payflow.payment.client.WalletClient;
 import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.entity.Payment;
 import com.payflow.payment.entity.PaymentMethod;
@@ -14,14 +12,14 @@ import org.springframework.stereotype.Service;
 public class PaymentOrchestrator {
 
     private final PaymentService paymentService;
-    private final WalletClient walletClient;
+    private final PaymentAdapterRegistry adapterRegistry;
 
     public PaymentOrchestrator(
             PaymentService paymentService,
-            WalletClient walletClient
+            PaymentAdapterRegistry adapterRegistry
     ) {
         this.paymentService = paymentService;
-        this.walletClient = walletClient;
+        this.adapterRegistry = adapterRegistry;
     }
 
     public Payment initiatePayment(
@@ -29,12 +27,11 @@ public class PaymentOrchestrator {
             PaymentRequest request,
             String idempotencyKey
     ) {
-        if (request != null && request.paymentMethod() != PaymentMethod.WALLET) {
-            throw new IllegalArgumentException(
-                    "Payment method " + request.paymentMethod()
-                            + " is not enabled yet"
-            );
-        }
+        PaymentMethod paymentMethod = request == null
+                ? PaymentMethod.WALLET
+                : request.paymentMethod();
+
+        PaymentAdapter adapter = adapterRegistry.getRequiredAdapter(paymentMethod);
 
         Payment payment = paymentService.createPayment(
                 userId,
@@ -55,7 +52,7 @@ public class PaymentOrchestrator {
         }
 
         try {
-            walletClient.debit(
+            adapter.debit(
                     userId,
                     payment.getAmount(),
                     payment.getCurrency(),

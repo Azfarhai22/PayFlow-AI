@@ -1,10 +1,9 @@
-
 package com.payflow.payment.service;
 
-import com.payflow.payment.client.WalletClient;
 import com.payflow.payment.entity.Payment;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.WalletDebitRejectedException;
+import com.payflow.payment.exception.WalletOutcomeUnknownException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -16,19 +15,17 @@ import java.util.UUID;
 public class PaymentRecoveryWorker {
 
     private final PaymentService paymentService;
-    private final WalletClient walletClient;
+    private final PaymentAdapterRegistry adapterRegistry;
     private static final Logger log =
             LoggerFactory.getLogger(PaymentRecoveryWorker.class);
 
     public PaymentRecoveryWorker(
             PaymentService paymentService,
-            WalletClient walletClient
+            PaymentAdapterRegistry adapterRegistry
     ) {
         this.paymentService = paymentService;
-        this.walletClient = walletClient;
+        this.adapterRegistry = adapterRegistry;
     }
-
-
 
     @Scheduled(fixedDelay = 15000)
     public void recoverPayments() {
@@ -72,8 +69,6 @@ public class PaymentRecoveryWorker {
         }
     }
 
-
-
     private void processPayment(
             String paymentReference,
             String workerId
@@ -84,12 +79,13 @@ public class PaymentRecoveryWorker {
         );
 
         try {
-            walletClient.debit(
-                    payment.getUserId(),
-                    payment.getAmount(),
-                    payment.getCurrency(),
-                    payment.getPaymentReference()
-            );
+            adapterRegistry.getRequiredAdapter(payment.getPaymentMethod())
+                    .debit(
+                            payment.getUserId(),
+                            payment.getAmount(),
+                            payment.getCurrency(),
+                            payment.getPaymentReference()
+                    );
 
         } catch (WalletDebitRejectedException exception) {
             paymentService.completeRecovery(
@@ -99,9 +95,23 @@ public class PaymentRecoveryWorker {
             );
             return;
 
-        } catch (RuntimeException exception) {
+        } catch (WalletOutcomeUnknownException exception) {
             log.warn(
-                    "Wallet outcome unknown for payment: {}. Scheduling recovery.",
+                    "Payment outcome unknown for payment: {}. Scheduling recovery.",
+                    paymentReference,
+                    exception
+            );
+
+            paymentService.rescheduleRecovery(
+                    paymentReference,
+                    workerId,
+                    exception.getMessage()
+            );
+            return;
+
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Payment recovery adapter failed for reference: {}",
                     paymentReference,
                     exception
             );

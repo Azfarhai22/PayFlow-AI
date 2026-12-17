@@ -1,7 +1,7 @@
 package com.payflow.payment.service;
 
-import com.payflow.payment.client.WalletClient;
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.WalletDebitRejectedException;
 import com.payflow.payment.exception.WalletOutcomeUnknownException;
@@ -25,7 +25,10 @@ class PaymentRecoveryWorkerTest {
     private PaymentService paymentService;
 
     @Mock
-    private WalletClient walletClient;
+    private PaymentAdapterRegistry adapterRegistry;
+
+    @Mock
+    private PaymentAdapter walletAdapter;
 
     @InjectMocks
     private PaymentRecoveryWorker recoveryWorker;
@@ -40,92 +43,64 @@ class PaymentRecoveryWorkerTest {
         payment.setAmount(new BigDecimal("100.00"));
         payment.setCurrency("INR");
         payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setPaymentMethod(PaymentMethod.WALLET);
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.WALLET))
+                .thenReturn(walletAdapter);
     }
 
     @Test
     void shouldContinueProcessingNextPaymentWhenClaimedPaymentLookupFails() {
-
         String firstReference = "PAY-TEST-FAIL";
         String secondReference = "PAY-TEST-002";
-
         payment.setPaymentReference(secondReference);
 
         when(paymentService.findRecoveryCandidates())
                 .thenReturn(List.of(firstReference, secondReference));
-
-        when(paymentService.claimPaymentForRecovery(
-                anyString(),
-                anyString()
-        )).thenReturn(true);
-
-        when(paymentService.getClaimedPaymentForRecovery(
-                eq(firstReference),
-                anyString()
-        )).thenThrow(new RuntimeException("Database lookup failed"));
-
-        when(paymentService.getClaimedPaymentForRecovery(
-                eq(secondReference),
-                anyString()
-        )).thenReturn(payment);
+        when(paymentService.claimPaymentForRecovery(anyString(), anyString()))
+                .thenReturn(true);
+        when(paymentService.getClaimedPaymentForRecovery(eq(firstReference), anyString()))
+                .thenThrow(new RuntimeException("Database lookup failed"));
+        when(paymentService.getClaimedPaymentForRecovery(eq(secondReference), anyString()))
+                .thenReturn(payment);
 
         recoveryWorker.recoverPayments();
 
-        verify(walletClient).debit(
-                101L,
-                new BigDecimal("100.00"),
-                "INR",
-                secondReference
+        verify(walletAdapter).debit(
+                101L, new BigDecimal("100.00"), "INR", secondReference
         );
-
         verify(paymentService).completeRecovery(
-                eq(secondReference),
-                anyString(),
-                eq(PaymentStatus.SUCCESS)
+                eq(secondReference), anyString(), eq(PaymentStatus.SUCCESS)
         );
-
         verify(paymentService, never()).completeRecovery(
-                eq(firstReference),
-                anyString(),
-                any()
+                eq(firstReference), anyString(), any()
         );
     }
 
     @Test
     void shouldMarkPaymentSuccessfulWhenWalletDebitSucceeds() {
         prepareClaimedPayment();
-
         recoveryWorker.recoverPayments();
 
-        verify(walletClient).debit(
-                101L,
-                new BigDecimal("100.00"),
-                "INR",
-                "PAY-TEST-001"
+        verify(walletAdapter).debit(
+                101L, new BigDecimal("100.00"), "INR", "PAY-TEST-001"
         );
-
         verify(paymentService).completeRecovery(
-                eq("PAY-TEST-001"),
-                anyString(),
-                eq(PaymentStatus.SUCCESS)
+                eq("PAY-TEST-001"), anyString(), eq(PaymentStatus.SUCCESS)
         );
     }
 
     @Test
     void shouldMarkPaymentFailedWhenWalletRejectsDebit() {
         prepareClaimedPayment();
-
         doThrow(new WalletDebitRejectedException("Insufficient balance"))
-                .when(walletClient)
+                .when(walletAdapter)
                 .debit(anyLong(), any(), anyString(), anyString());
 
         recoveryWorker.recoverPayments();
 
         verify(paymentService).completeRecovery(
-                eq("PAY-TEST-001"),
-                anyString(),
-                eq(PaymentStatus.FAILED)
+                eq("PAY-TEST-001"), anyString(), eq(PaymentStatus.FAILED)
         );
-
         verify(paymentService, never())
                 .rescheduleRecovery(anyString(), anyString(), anyString());
     }
@@ -133,19 +108,15 @@ class PaymentRecoveryWorkerTest {
     @Test
     void shouldReschedulePaymentWhenWalletOutcomeIsUnknown() {
         prepareClaimedPayment();
-
         doThrow(new WalletOutcomeUnknownException("Wallet timeout"))
-                .when(walletClient)
+                .when(walletAdapter)
                 .debit(anyLong(), any(), anyString(), anyString());
 
         recoveryWorker.recoverPayments();
 
         verify(paymentService).rescheduleRecovery(
-                eq("PAY-TEST-001"),
-                anyString(),
-                eq("Wallet timeout")
+                eq("PAY-TEST-001"), anyString(), eq("Wallet timeout")
         );
-
         verify(paymentService, never())
                 .completeRecovery(anyString(), anyString(), any());
     }
@@ -154,102 +125,87 @@ class PaymentRecoveryWorkerTest {
     void shouldNotProcessPaymentWhenClaimFails() {
         when(paymentService.findRecoveryCandidates())
                 .thenReturn(List.of("PAY-TEST-001"));
-
-        when(paymentService.claimPaymentForRecovery(
-                eq("PAY-TEST-001"),
-                anyString()
-        )).thenReturn(false);
+        when(paymentService.claimPaymentForRecovery(eq("PAY-TEST-001"), anyString()))
+                .thenReturn(false);
 
         recoveryWorker.recoverPayments();
 
         verify(paymentService, never())
                 .getClaimedPaymentForRecovery(anyString(), anyString());
-
-        verifyNoInteractions(walletClient);
+        verifyNoInteractions(adapterRegistry, walletAdapter);
     }
 
     private void prepareClaimedPayment() {
         when(paymentService.findRecoveryCandidates())
                 .thenReturn(List.of("PAY-TEST-001"));
-
-        when(paymentService.claimPaymentForRecovery(
-                eq("PAY-TEST-001"),
-                anyString()
-        )).thenReturn(true);
-
-        when(paymentService.getClaimedPaymentForRecovery(
-                eq("PAY-TEST-001"),
-                anyString()
-        )).thenReturn(payment);
+        when(paymentService.claimPaymentForRecovery(eq("PAY-TEST-001"), anyString()))
+                .thenReturn(true);
+        when(paymentService.getClaimedPaymentForRecovery(eq("PAY-TEST-001"), anyString()))
+                .thenReturn(payment);
     }
 
     @Test
     void shouldHandleExceptionWhenFetchingRecoveryCandidatesFails() {
-
         when(paymentService.findRecoveryCandidates())
                 .thenThrow(new RuntimeException("Database unavailable"));
 
         assertDoesNotThrow(() -> recoveryWorker.recoverPayments());
-
-        verifyNoInteractions(walletClient);
+        verifyNoInteractions(adapterRegistry, walletAdapter);
     }
 
     @Test
     void shouldHandleNullRecoveryCandidatesSafely() {
-
-        when(paymentService.findRecoveryCandidates())
-                .thenReturn(null);
+        when(paymentService.findRecoveryCandidates()).thenReturn(null);
 
         assertDoesNotThrow(() -> recoveryWorker.recoverPayments());
-
-        verifyNoInteractions(walletClient);
+        verifyNoInteractions(adapterRegistry, walletAdapter);
         verify(paymentService, never())
                 .claimPaymentForRecovery(anyString(), anyString());
     }
 
     @Test
     void shouldContinueProcessingNextPaymentWhenClaimFails() {
-
         String firstReference = "PAY-TEST-FAIL";
         String secondReference = "PAY-TEST-002";
-
         payment.setPaymentReference(secondReference);
 
         when(paymentService.findRecoveryCandidates())
                 .thenReturn(List.of(firstReference, secondReference));
-
-        when(paymentService.claimPaymentForRecovery(
-                eq(firstReference),
-                anyString()
-        )).thenThrow(new RuntimeException("Claim operation failed"));
-
-        when(paymentService.claimPaymentForRecovery(
-                eq(secondReference),
-                anyString()
-        )).thenReturn(true);
-
-        when(paymentService.getClaimedPaymentForRecovery(
-                eq(secondReference),
-                anyString()
-        )).thenReturn(payment);
+        when(paymentService.claimPaymentForRecovery(eq(firstReference), anyString()))
+                .thenThrow(new RuntimeException("Claim operation failed"));
+        when(paymentService.claimPaymentForRecovery(eq(secondReference), anyString()))
+                .thenReturn(true);
+        when(paymentService.getClaimedPaymentForRecovery(eq(secondReference), anyString()))
+                .thenReturn(payment);
 
         recoveryWorker.recoverPayments();
 
         verify(paymentService).getClaimedPaymentForRecovery(
-                eq(secondReference),
-                anyString()
+                eq(secondReference), anyString()
         );
-
-        verify(walletClient).debit(
-                101L,
-                new BigDecimal("100.00"),
-                "INR",
-                secondReference
+        verify(walletAdapter).debit(
+                101L, new BigDecimal("100.00"), "INR", secondReference
         );
-
         verify(paymentService, never()).getClaimedPaymentForRecovery(
-                eq(firstReference),
-                anyString()
+                eq(firstReference), anyString()
+        );
+    }
+
+    @Test
+    void shouldRescheduleWhenPaymentMethodHasNoRecoveryAdapter() {
+        prepareClaimedPayment();
+        payment.setPaymentMethod(PaymentMethod.UPI);
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
+                .thenThrow(new IllegalArgumentException("Payment method UPI is not enabled yet"));
+
+        recoveryWorker.recoverPayments();
+
+        verify(paymentService).rescheduleRecovery(
+                eq("PAY-TEST-001"), anyString(),
+                eq("Payment method UPI is not enabled yet")
+        );
+        verify(paymentService, never()).completeRecovery(
+                anyString(), anyString(), any()
         );
     }
 }
