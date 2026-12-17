@@ -12,7 +12,7 @@ import java.util.UUID;
 
 @Service
 public class JwtService {
-    @Value("\${jwt.secret}")
+    @Value("${jwt.secret}")
     private String secretKey;
 
     private SecretKey getSigningKey() {
