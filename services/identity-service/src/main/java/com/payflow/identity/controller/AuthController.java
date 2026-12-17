@@ -59,6 +59,7 @@ public class AuthController {
 
         String accessToken = jwtService.geneerateToken(
                 user.getId(),
+                user.getPublicId(),
                 user.getEmail()
         );
 
