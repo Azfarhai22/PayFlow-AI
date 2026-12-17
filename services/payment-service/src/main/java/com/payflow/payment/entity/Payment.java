@@ -1,6 +1,7 @@
 package com.payflow.payment.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -35,6 +36,11 @@ public class Payment {
     @Column(nullable = false, length = 40)
     private PaymentStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 30)
+    @ColumnDefault("'WALLET'")
+    private PaymentMethod paymentMethod = PaymentMethod.WALLET;
+
     @Version
     private Long version;
 
@@ -67,6 +73,9 @@ public class Payment {
         LocalDateTime now = LocalDateTime.now();
         createdAt = now;
         updatedAt = now;
+        if (paymentMethod == null) {
+            paymentMethod = PaymentMethod.WALLET;
+        }
     }
 
     @PreUpdate
@@ -77,7 +86,6 @@ public class Payment {
     public Long getId() {
         return id;
     }
-
 
     public String getPaymentReference() {
         return paymentReference;
@@ -117,6 +125,14 @@ public class Payment {
 
     public void setStatus(PaymentStatus status) {
         this.status = status;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
     }
 
     public Integer getRecoveryAttempts() {
@@ -198,10 +214,7 @@ public class Payment {
         return createdAt;
     }
 
-
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
-
-
 }
