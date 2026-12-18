@@ -49,7 +49,7 @@ class PaymentOrchestratorTest {
                 paymentService,
                 adapterRegistry
         );
-        when(adapterRegistry.getRequiredAdapter(PaymentMethod.WALLET))
+        lenient().when(adapterRegistry.getRequiredAdapter(PaymentMethod.WALLET))
                 .thenReturn(walletAdapter);
     }
 
