@@ -14,9 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,6 +47,7 @@ class PaymentOrchestratorTest {
                 paymentService,
                 adapterRegistry
         );
+
         lenient().when(adapterRegistry.getRequiredAdapter(PaymentMethod.WALLET))
                 .thenReturn(walletAdapter);
     }
@@ -60,8 +59,16 @@ class PaymentOrchestratorTest {
 
         when(paymentService.createPayment(USER_ID, request, IDEMPOTENCY_KEY))
                 .thenReturn(pendingPayment);
+
         when(paymentService.getPaymentByReference(PAYMENT_REFERENCE, USER_ID))
                 .thenReturn(successfulPayment);
+
+        when(walletAdapter.initiate(any(PaymentInitiationRequest.class)))
+                .thenReturn(new PaymentInitiationResult(
+                        PaymentInitiationOutcome.COMPLETED,
+                        PAYMENT_REFERENCE,
+                        null
+                ));
 
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID, request, IDEMPOTENCY_KEY
@@ -70,12 +77,20 @@ class PaymentOrchestratorTest {
         verify(paymentService).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.PROCESSING
         );
-        verify(walletAdapter).debit(
-                USER_ID, new BigDecimal("500.00"), "INR", PAYMENT_REFERENCE
+
+        verify(walletAdapter).initiate(
+                new PaymentInitiationRequest(
+                        USER_ID,
+                        new BigDecimal("500.00"),
+                        "INR",
+                        PAYMENT_REFERENCE
+                )
         );
+
         verify(paymentService).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.SUCCESS
         );
+
         assertEquals(PaymentStatus.SUCCESS, result.getStatus());
     }
 
@@ -86,11 +101,13 @@ class PaymentOrchestratorTest {
 
         when(paymentService.createPayment(USER_ID, request, IDEMPOTENCY_KEY))
                 .thenReturn(pendingPayment);
+
         when(paymentService.getPaymentByReference(PAYMENT_REFERENCE, USER_ID))
                 .thenReturn(failedPayment);
+
         doThrow(new WalletDebitRejectedException("Insufficient balance"))
                 .when(walletAdapter)
-                .debit(USER_ID, new BigDecimal("500.00"), "INR", PAYMENT_REFERENCE);
+                .initiate(any(PaymentInitiationRequest.class));
 
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID, request, IDEMPOTENCY_KEY
@@ -99,6 +116,7 @@ class PaymentOrchestratorTest {
         verify(paymentService).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.FAILED
         );
+
         assertEquals(PaymentStatus.FAILED, result.getStatus());
     }
 
@@ -109,11 +127,13 @@ class PaymentOrchestratorTest {
 
         when(paymentService.createPayment(USER_ID, request, IDEMPOTENCY_KEY))
                 .thenReturn(pendingPayment);
+
         when(paymentService.getPaymentByReference(PAYMENT_REFERENCE, USER_ID))
                 .thenReturn(processingPayment);
+
         doThrow(new WalletOutcomeUnknownException("Wallet timeout"))
                 .when(walletAdapter)
-                .debit(USER_ID, new BigDecimal("500.00"), "INR", PAYMENT_REFERENCE);
+                .initiate(any(PaymentInitiationRequest.class));
 
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID, request, IDEMPOTENCY_KEY
@@ -122,18 +142,22 @@ class PaymentOrchestratorTest {
         verify(paymentService).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.PROCESSING
         );
+
         verify(paymentService, never()).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.SUCCESS
         );
+
         verify(paymentService, never()).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.FAILED
         );
+
         assertEquals(PaymentStatus.PROCESSING, result.getStatus());
     }
 
     @Test
     void shouldNotDebitWalletAgainWhenPaymentIsAlreadySuccessful() {
         Payment successfulPayment = createPayment(PaymentStatus.SUCCESS);
+
         when(paymentService.createPayment(USER_ID, request, IDEMPOTENCY_KEY))
                 .thenReturn(successfulPayment);
 
@@ -142,9 +166,11 @@ class PaymentOrchestratorTest {
         );
 
         verifyNoInteractions(walletAdapter);
+
         verify(paymentService, never()).updatePaymentStatus(
                 anyString(), any(PaymentStatus.class)
         );
+
         assertSame(successfulPayment, result);
     }
 
@@ -155,33 +181,54 @@ class PaymentOrchestratorTest {
 
         when(paymentService.createPayment(USER_ID, request, IDEMPOTENCY_KEY))
                 .thenReturn(processingPayment);
+
         when(paymentService.getPaymentByReference(PAYMENT_REFERENCE, USER_ID))
                 .thenReturn(successfulPayment);
+
+        when(walletAdapter.initiate(any(PaymentInitiationRequest.class)))
+                .thenReturn(new PaymentInitiationResult(
+                        PaymentInitiationOutcome.COMPLETED,
+                        PAYMENT_REFERENCE,
+                        null
+                ));
 
         Payment result = paymentOrchestrator.initiatePayment(
                 USER_ID, request, IDEMPOTENCY_KEY
         );
 
-        verify(walletAdapter).debit(
-                USER_ID, new BigDecimal("500.00"), "INR", PAYMENT_REFERENCE
+        verify(walletAdapter).initiate(
+                new PaymentInitiationRequest(
+                        USER_ID,
+                        new BigDecimal("500.00"),
+                        "INR",
+                        PAYMENT_REFERENCE
+                )
         );
+
         verify(paymentService, never()).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.PROCESSING
         );
+
         verify(paymentService).updatePaymentStatus(
                 PAYMENT_REFERENCE, PaymentStatus.SUCCESS
         );
+
         assertEquals(PaymentStatus.SUCCESS, result.getStatus());
     }
 
     @Test
     void shouldRejectUnenabledPaymentMethodWithoutCreatingPayment() {
         PaymentRequest upiRequest = new PaymentRequest(
-                new BigDecimal("500.00"), "INR", "Test UPI payment", PaymentMethod.UPI
+                new BigDecimal("500.00"),
+                "INR",
+                "Test UPI payment",
+                PaymentMethod.UPI
         );
 
         when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
-                .thenThrow(new IllegalArgumentException("Payment method UPI is not enabled yet"));
+                .thenThrow(new IllegalArgumentException(
+                        "Payment method UPI is not enabled yet"
+                ));
 
         assertThrows(
                 IllegalArgumentException.class,

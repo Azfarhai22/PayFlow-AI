@@ -4,8 +4,6 @@ import com.payflow.payment.client.WalletClient;
 import com.payflow.payment.entity.PaymentMethod;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-
 @Component
 public class WalletAdapter implements PaymentAdapter {
 
@@ -21,12 +19,26 @@ public class WalletAdapter implements PaymentAdapter {
     }
 
     @Override
-    public void debit(
-            Long userId,
-            BigDecimal amount,
-            String currency,
-            String paymentReference
+    public PaymentInitiationResult initiate(
+            PaymentInitiationRequest request
     ) {
-        walletClient.debit(userId, amount, currency, paymentReference);
+        walletClient.debit(
+                request.userId(),
+                request.amount(),
+                request.currency(),
+                request.paymentReference()
+        );
+
+        return new PaymentInitiationResult(
+                PaymentInitiationOutcome.COMPLETED,
+                request.paymentReference(),
+                null
+        );
+    }
+
+    @Override
+    public PaymentProviderStatus verifyStatus(String providerReference) {
+        // Wallet debit is synchronous. No separate status API exists yet.
+        return PaymentProviderStatus.UNKNOWN;
     }
 }

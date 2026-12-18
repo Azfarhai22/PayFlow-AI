@@ -31,7 +31,8 @@ public class PaymentOrchestrator {
                 ? PaymentMethod.WALLET
                 : request.paymentMethod();
 
-        PaymentAdapter adapter = adapterRegistry.getRequiredAdapter(paymentMethod);
+        PaymentAdapter adapter =
+                adapterRegistry.getRequiredAdapter(paymentMethod);
 
         Payment payment = paymentService.createPayment(
                 userId,
@@ -52,17 +53,21 @@ public class PaymentOrchestrator {
         }
 
         try {
-            adapter.debit(
-                    userId,
-                    payment.getAmount(),
-                    payment.getCurrency(),
-                    payment.getPaymentReference()
+            PaymentInitiationResult result = adapter.initiate(
+                    new PaymentInitiationRequest(
+                            userId,
+                            payment.getAmount(),
+                            payment.getCurrency(),
+                            payment.getPaymentReference()
+                    )
             );
 
-            paymentService.updatePaymentStatus(
-                    payment.getPaymentReference(),
-                    PaymentStatus.SUCCESS
-            );
+            if (result.outcome() == PaymentInitiationOutcome.COMPLETED) {
+                paymentService.updatePaymentStatus(
+                        payment.getPaymentReference(),
+                        PaymentStatus.SUCCESS
+                );
+            }
 
         } catch (WalletDebitRejectedException exception) {
             paymentService.updatePaymentStatus(
@@ -71,10 +76,7 @@ public class PaymentOrchestrator {
             );
 
         } catch (WalletOutcomeUnknownException exception) {
-            return paymentService.getPaymentByReference(
-                    payment.getPaymentReference(),
-                    userId
-            );
+            // Keep payment in PROCESSING for recovery.
         }
 
         return paymentService.getPaymentByReference(
