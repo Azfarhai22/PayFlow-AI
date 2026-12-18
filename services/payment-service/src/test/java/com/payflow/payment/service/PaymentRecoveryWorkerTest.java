@@ -149,6 +149,91 @@ class PaymentRecoveryWorkerTest {
         verifyNoInteractions(adapterRegistry, walletAdapter);
     }
 
+
+    @Test
+    void shouldVerifyAsyncProviderAndMarkPaymentSuccessful() {
+        prepareClaimedPayment();
+        payment.setPaymentMethod(PaymentMethod.UPI);
+        payment.setProviderReference("UPI-PROVIDER-REF-001");
+
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
+                .thenReturn(walletAdapter);
+        when(walletAdapter.verifyStatus("UPI-PROVIDER-REF-001"))
+                .thenReturn(PaymentProviderStatus.SUCCESS);
+
+        recoveryWorker.recoverPayments();
+
+        verify(walletAdapter).verifyStatus("UPI-PROVIDER-REF-001");
+        verify(walletAdapter, never()).initiate(any(PaymentInitiationRequest.class));
+        verify(paymentService).completeRecovery(
+                eq("PAY-TEST-001"), anyString(), eq(PaymentStatus.SUCCESS)
+        );
+    }
+
+    @Test
+    void shouldVerifyAsyncProviderAndMarkPaymentFailed() {
+        prepareClaimedPayment();
+        payment.setPaymentMethod(PaymentMethod.UPI);
+        payment.setProviderReference("UPI-PROVIDER-REF-002");
+
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
+                .thenReturn(walletAdapter);
+        when(walletAdapter.verifyStatus("UPI-PROVIDER-REF-002"))
+                .thenReturn(PaymentProviderStatus.FAILED);
+
+        recoveryWorker.recoverPayments();
+
+        verify(walletAdapter).verifyStatus("UPI-PROVIDER-REF-002");
+        verify(walletAdapter, never()).initiate(any(PaymentInitiationRequest.class));
+        verify(paymentService).completeRecovery(
+                eq("PAY-TEST-001"), anyString(), eq(PaymentStatus.FAILED)
+        );
+    }
+
+    @Test
+    void shouldRescheduleAsyncPaymentWhenProviderStatusIsPending() {
+        prepareClaimedPayment();
+        payment.setPaymentMethod(PaymentMethod.UPI);
+        payment.setProviderReference("UPI-PROVIDER-REF-003");
+
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
+                .thenReturn(walletAdapter);
+        when(walletAdapter.verifyStatus("UPI-PROVIDER-REF-003"))
+                .thenReturn(PaymentProviderStatus.PENDING);
+
+        recoveryWorker.recoverPayments();
+
+        verify(walletAdapter).verifyStatus("UPI-PROVIDER-REF-003");
+        verify(walletAdapter, never()).initiate(any(PaymentInitiationRequest.class));
+        verify(paymentService).rescheduleRecovery(
+                eq("PAY-TEST-001"),
+                anyString(),
+                eq("Provider payment status is not final: PENDING")
+        );
+        verify(paymentService, never()).completeRecovery(
+                anyString(), anyString(), any()
+        );
+    }
+
+    @Test
+    void shouldRescheduleAsyncPaymentWhenProviderReferenceIsMissing() {
+        prepareClaimedPayment();
+        payment.setPaymentMethod(PaymentMethod.UPI);
+
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
+                .thenReturn(walletAdapter);
+
+        recoveryWorker.recoverPayments();
+
+        verify(walletAdapter, never()).verifyStatus(anyString());
+        verify(walletAdapter, never()).initiate(any(PaymentInitiationRequest.class));
+        verify(paymentService).rescheduleRecovery(
+                eq("PAY-TEST-001"),
+                anyString(),
+                eq("Cannot verify asynchronous payment without provider reference")
+        );
+    }
+
     private void prepareClaimedPayment() {
         when(paymentService.findRecoveryCandidates())
                 .thenReturn(List.of("PAY-TEST-001"));
