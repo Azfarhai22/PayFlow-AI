@@ -41,6 +41,9 @@ public class Payment {
     @ColumnDefault("'WALLET'")
     private PaymentMethod paymentMethod = PaymentMethod.WALLET;
 
+    @Column(name = "provider_reference", length = 150)
+    private String providerReference;
+
     @Version
     private Long version;
 
@@ -125,6 +128,14 @@ public class Payment {
 
     public void setStatus(PaymentStatus status) {
         this.status = status;
+    }
+
+    public String getProviderReference() {
+        return providerReference;
+    }
+
+    public void setProviderReference(String providerReference) {
+        this.providerReference = providerReference;
     }
 
     public PaymentMethod getPaymentMethod() {

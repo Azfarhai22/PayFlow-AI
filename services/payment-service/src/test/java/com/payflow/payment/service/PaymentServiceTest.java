@@ -205,6 +205,53 @@ class PaymentServiceTest {
         assertEquals(1L, result.get(0).getUserId());
     }
 
+
+    @Test
+    void shouldPersistProviderReferenceForProcessingPayment() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+        when(paymentRepository.save(payment)).thenReturn(payment);
+
+        Payment result = paymentService.saveProviderReference(
+                "PAY-123",
+                "PROVIDER-REF-123"
+        );
+
+        assertEquals("PROVIDER-REF-123", result.getProviderReference());
+        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void shouldNotAllowChangingExistingProviderReference() {
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setProviderReference("PROVIDER-REF-OLD");
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.saveProviderReference(
+                        "PAY-123",
+                        "PROVIDER-REF-NEW"
+                )
+        );
+
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void shouldRejectBlankProviderReference() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> paymentService.saveProviderReference("PAY-123", " ")
+        );
+
+        verifyNoInteractions(paymentRepository);
+    }
+
     @Test
     void shouldMovePaymentFromPendingToProcessing() {
         when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))

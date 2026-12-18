@@ -45,6 +45,16 @@ public class PaymentOrchestrator {
             return payment;
         }
 
+        // A repeated request must never start a second asynchronous provider
+        // transaction. Recovery will verify the already-created provider reference.
+        if (payment.getStatus() == PaymentStatus.PROCESSING
+                && payment.getPaymentMethod() != PaymentMethod.WALLET) {
+            return paymentService.getPaymentByReference(
+                    payment.getPaymentReference(),
+                    userId
+            );
+        }
+
         if (payment.getStatus() == PaymentStatus.PENDING) {
             paymentService.updatePaymentStatus(
                     payment.getPaymentReference(),
@@ -62,6 +72,20 @@ public class PaymentOrchestrator {
                     )
             );
 
+            if (result == null || result.outcome() == null) {
+                throw new IllegalStateException(
+                        "Payment adapter returned no initiation outcome"
+                );
+            }
+
+            if (result.providerReference() != null
+                    && !result.providerReference().isBlank()) {
+                paymentService.saveProviderReference(
+                        payment.getPaymentReference(),
+                        result.providerReference()
+                );
+            }
+
             if (result.outcome() == PaymentInitiationOutcome.COMPLETED) {
                 paymentService.updatePaymentStatus(
                         payment.getPaymentReference(),
@@ -76,7 +100,7 @@ public class PaymentOrchestrator {
             );
 
         } catch (WalletOutcomeUnknownException exception) {
-            // Keep payment in PROCESSING for recovery.
+            // Keep payment in PROCESSING for idempotent wallet recovery.
         }
 
         return paymentService.getPaymentByReference(
