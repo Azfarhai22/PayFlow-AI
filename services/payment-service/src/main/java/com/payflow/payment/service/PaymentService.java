@@ -128,6 +128,37 @@ public class PaymentService {
         return paymentRepository.save(payment);
     }
 
+    @Transactional
+    public Payment saveProviderReference(
+            String paymentReference,
+            String providerReference
+    ) {
+        if (providerReference == null || providerReference.isBlank()
+                || providerReference.length() > 150) {
+            throw new IllegalArgumentException("Invalid provider reference");
+        }
+
+        Payment payment = paymentRepository
+                .findWithOptimisticLockByPaymentReference(paymentReference)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
+
+        if (payment.getStatus() != PaymentStatus.PROCESSING) {
+            throw new IllegalStateException(
+                    "Provider reference can only be saved for a processing payment"
+            );
+        }
+
+        String existingReference = payment.getProviderReference();
+        if (existingReference != null && !existingReference.equals(providerReference)) {
+            throw new IllegalStateException(
+                    "Provider reference cannot be changed once assigned"
+            );
+        }
+
+        payment.setProviderReference(providerReference);
+        return paymentRepository.save(payment);
+    }
+
     @Transactional(readOnly = true)
     public Payment getPaymentByReference(String paymentReference, Long userId) {
         if (userId == null || userId <= 0) {
