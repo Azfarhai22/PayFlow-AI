@@ -1,4 +1,3 @@
-
 name: PayFlow AI CI
 
 on:
@@ -9,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/multi-payment-methods
 
 permissions:
   contents: read
