@@ -240,6 +240,77 @@ class PaymentOrchestratorTest {
         verifyNoInteractions(paymentService);
     }
 
+
+    @Test
+    void shouldPersistProviderReferenceForAsyncPaymentInitiation() {
+        PaymentRequest upiRequest = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Test UPI payment",
+                PaymentMethod.UPI
+        );
+        Payment pendingPayment = createPayment(PaymentStatus.PENDING);
+        pendingPayment.setPaymentMethod(PaymentMethod.UPI);
+        Payment processingPayment = createPayment(PaymentStatus.PROCESSING);
+        processingPayment.setPaymentMethod(PaymentMethod.UPI);
+
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
+                .thenReturn(walletAdapter);
+        when(paymentService.createPayment(USER_ID, upiRequest, IDEMPOTENCY_KEY))
+                .thenReturn(pendingPayment);
+        when(walletAdapter.initiate(any(PaymentInitiationRequest.class)))
+                .thenReturn(new PaymentInitiationResult(
+                        PaymentInitiationOutcome.CUSTOMER_ACTION_REQUIRED,
+                        "UPI-PROVIDER-REF-123",
+                        "https://checkout.example.test/session"
+                ));
+        when(paymentService.getPaymentByReference(PAYMENT_REFERENCE, USER_ID))
+                .thenReturn(processingPayment);
+
+        Payment result = paymentOrchestrator.initiatePayment(
+                USER_ID, upiRequest, IDEMPOTENCY_KEY
+        );
+
+        verify(paymentService).saveProviderReference(
+                PAYMENT_REFERENCE,
+                "UPI-PROVIDER-REF-123"
+        );
+        verify(paymentService, never()).updatePaymentStatus(
+                PAYMENT_REFERENCE, PaymentStatus.SUCCESS
+        );
+        assertEquals(PaymentStatus.PROCESSING, result.getStatus());
+    }
+
+    @Test
+    void shouldNotReinitiateExistingProcessingAsyncPayment() {
+        PaymentRequest upiRequest = new PaymentRequest(
+                new BigDecimal("500.00"),
+                "INR",
+                "Test UPI payment",
+                PaymentMethod.UPI
+        );
+        Payment processingPayment = createPayment(PaymentStatus.PROCESSING);
+        processingPayment.setPaymentMethod(PaymentMethod.UPI);
+
+        when(adapterRegistry.getRequiredAdapter(PaymentMethod.UPI))
+                .thenReturn(walletAdapter);
+        when(paymentService.createPayment(USER_ID, upiRequest, IDEMPOTENCY_KEY))
+                .thenReturn(processingPayment);
+        when(paymentService.getPaymentByReference(PAYMENT_REFERENCE, USER_ID))
+                .thenReturn(processingPayment);
+
+        Payment result = paymentOrchestrator.initiatePayment(
+                USER_ID, upiRequest, IDEMPOTENCY_KEY
+        );
+
+        verify(walletAdapter, never()).initiate(any(PaymentInitiationRequest.class));
+        verify(paymentService, never()).saveProviderReference(anyString(), anyString());
+        verify(paymentService, never()).updatePaymentStatus(
+                anyString(), any(PaymentStatus.class)
+        );
+        assertEquals(PaymentStatus.PROCESSING, result.getStatus());
+    }
+
     private Payment createPayment(PaymentStatus status) {
         Payment payment = new Payment();
         payment.setPaymentReference(PAYMENT_REFERENCE);

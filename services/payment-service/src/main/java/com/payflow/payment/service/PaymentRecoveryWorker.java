@@ -1,6 +1,7 @@
 package com.payflow.payment.service;
 
 import com.payflow.payment.entity.Payment;
+import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.WalletDebitRejectedException;
 import org.slf4j.Logger;
@@ -82,29 +83,12 @@ public class PaymentRecoveryWorker {
                     payment.getPaymentMethod()
             );
 
-            PaymentInitiationResult result = adapter.initiate(
-                    new PaymentInitiationRequest(
-                            payment.getUserId(),
-                            payment.getAmount(),
-                            payment.getCurrency(),
-                            payment.getPaymentReference()
-                    )
-            );
-
-            if (result.outcome() == PaymentInitiationOutcome.COMPLETED) {
-                paymentService.completeRecovery(
-                        paymentReference,
-                        workerId,
-                        PaymentStatus.SUCCESS
-                );
+            if (payment.getPaymentMethod() == PaymentMethod.WALLET) {
+                recoverWalletPayment(payment, adapter, workerId);
                 return;
             }
 
-            paymentService.rescheduleRecovery(
-                    paymentReference,
-                    workerId,
-                    "Payment outcome is not confirmed: " + result.outcome()
-            );
+            recoverAsynchronousPayment(payment, adapter, workerId);
 
         } catch (WalletDebitRejectedException exception) {
             paymentService.completeRecovery(
@@ -126,5 +110,81 @@ public class PaymentRecoveryWorker {
                     exception.getMessage()
             );
         }
+    }
+
+    private void recoverWalletPayment(
+            Payment payment,
+            PaymentAdapter adapter,
+            String workerId
+    ) {
+        PaymentInitiationResult result = adapter.initiate(
+                new PaymentInitiationRequest(
+                        payment.getUserId(),
+                        payment.getAmount(),
+                        payment.getCurrency(),
+                        payment.getPaymentReference()
+                )
+        );
+
+        if (result != null
+                && result.outcome() == PaymentInitiationOutcome.COMPLETED) {
+            paymentService.completeRecovery(
+                    payment.getPaymentReference(),
+                    workerId,
+                    PaymentStatus.SUCCESS
+            );
+            return;
+        }
+
+        paymentService.rescheduleRecovery(
+                payment.getPaymentReference(),
+                workerId,
+                "Wallet debit outcome is not confirmed"
+        );
+    }
+
+    private void recoverAsynchronousPayment(
+            Payment payment,
+            PaymentAdapter adapter,
+            String workerId
+    ) {
+        String providerReference = payment.getProviderReference();
+
+        if (providerReference == null || providerReference.isBlank()) {
+            paymentService.rescheduleRecovery(
+                    payment.getPaymentReference(),
+                    workerId,
+                    "Cannot verify asynchronous payment without provider reference"
+            );
+            return;
+        }
+
+        PaymentProviderStatus providerStatus =
+                adapter.verifyStatus(providerReference);
+
+        if (providerStatus == PaymentProviderStatus.SUCCESS) {
+            paymentService.completeRecovery(
+                    payment.getPaymentReference(),
+                    workerId,
+                    PaymentStatus.SUCCESS
+            );
+            return;
+        }
+
+        if (providerStatus == PaymentProviderStatus.FAILED) {
+            paymentService.completeRecovery(
+                    payment.getPaymentReference(),
+                    workerId,
+                    PaymentStatus.FAILED
+            );
+            return;
+        }
+
+        paymentService.rescheduleRecovery(
+                payment.getPaymentReference(),
+                workerId,
+                "Provider payment status is not final: "
+                        + (providerStatus == null ? "UNKNOWN" : providerStatus)
+        );
     }
 }
