@@ -23,6 +23,9 @@ public class Payment {
     @Column(name = "payment_reference", nullable = false, unique = true, length = 50)
     private String paymentReference;
 
+    @Column(name = "provider_payment_id", length = 150)
+    private String providerPaymentId;
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
@@ -140,6 +143,14 @@ public class Payment {
 
     public PaymentMethod getPaymentMethod() {
         return paymentMethod;
+    }
+
+    public String getProviderPaymentId() {
+        return providerPaymentId;
+    }
+
+    public void setProviderPaymentId(String providerPaymentId) {
+        this.providerPaymentId = providerPaymentId;
     }
 
     public void setPaymentMethod(PaymentMethod paymentMethod) {

@@ -15,7 +15,10 @@ public record PaymentResponse(
         String description,
         PaymentMethod paymentMethod,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String razorpayKeyId,
+        String razorpayOrderId,
+        String checkoutUrl
 ) {
 
     public static PaymentResponse from(Payment payment) {
@@ -27,7 +30,31 @@ public record PaymentResponse(
                 payment.getDescription(),
                 payment.getPaymentMethod(),
                 payment.getCreatedAt(),
-                payment.getUpdatedAt()
+                payment.getUpdatedAt(),
+                null,
+                payment.getProviderReference(),
+                null
         );
     }
+
+
+    public static PaymentResponse from(
+            Payment payment,
+            String razorpayKeyId
+    ) {
+        return new PaymentResponse(
+                payment.getPaymentReference(),
+                payment.getAmount(),
+                payment.getCurrency(),
+                payment.getStatus(),
+                payment.getDescription(),
+                payment.getPaymentMethod(),
+                payment.getCreatedAt(),
+                payment.getUpdatedAt(),
+                razorpayKeyId,
+                payment.getProviderReference(),
+                null
+        );
+    }
+
 }

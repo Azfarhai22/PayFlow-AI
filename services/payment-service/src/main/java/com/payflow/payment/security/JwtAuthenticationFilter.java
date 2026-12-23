@@ -17,6 +17,10 @@ import java.util.UUID;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final String RAZORPAY_WEBHOOK_PATH =
+            "/api/v1/payments/webhook/razorpay";
+
     private final JwtService jwtService;
 
     public JwtAuthenticationFilter(JwtService jwtService) {
@@ -24,39 +28,67 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain)
-            throws ServletException, IOException {
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return "POST".equalsIgnoreCase(request.getMethod())
+                && RAZORPAY_WEBHOOK_PATH.equals(request.getServletPath());
+    }
+
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain
+    ) throws ServletException, IOException {
+
         String authHeader = request.getHeader("Authorization");
+
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
-                    "Missing or invalid Authorization header.");
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Missing or invalid Authorization header."
+            );
             return;
         }
 
         String token = authHeader.substring(7);
+
         try {
             if (!jwtService.isAccessToken(token)) {
                 SecurityContextHolder.clearContext();
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid access token");
+
+                response.sendError(
+                        HttpServletResponse.SC_UNAUTHORIZED,
+                        "Invalid access token"
+                );
                 return;
             }
 
             Long userId = jwtService.extractUserId(token);
             UUID publicUserId = jwtService.extractPublicUserId(token);
-            AuthenticatedUser authenticatedUser = new AuthenticatedUser(userId, publicUserId);
+
+            AuthenticatedUser authenticatedUser =
+                    new AuthenticatedUser(userId, publicUserId);
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
-                            authenticatedUser, null, Collections.emptyList());
+                            authenticatedUser,
+                            null,
+                            Collections.emptyList()
+                    );
+
             authentication.setDetails(
-                    new WebAuthenticationDetailsSource().buildDetails(request));
+                    new WebAuthenticationDetailsSource().buildDetails(request)
+            );
+
             SecurityContextHolder.getContext().setAuthentication(authentication);
+
         } catch (JwtException | IllegalArgumentException exception) {
             SecurityContextHolder.clearContext();
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
-                    "Invalid or expired JWT token");
+
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Invalid or expired JWT token"
+            );
             return;
         }
 

@@ -1,4 +1,3 @@
-
 package com.payflow.payment.service;
 
 import com.payflow.payment.dto.PaymentRequest;
@@ -158,6 +157,53 @@ public class PaymentService {
         payment.setProviderReference(providerReference);
         return paymentRepository.save(payment);
     }
+
+
+    @Transactional
+    public Payment saveProviderPaymentId(
+            String paymentReference,
+            String providerOrderId,
+            String providerPaymentId
+    ) {
+        if (providerOrderId == null || providerOrderId.isBlank()
+                || providerOrderId.length() > 150) {
+            throw new IllegalArgumentException("Invalid provider order id");
+        }
+
+        if (providerPaymentId == null || providerPaymentId.isBlank()
+                || providerPaymentId.length() > 150) {
+            throw new IllegalArgumentException("Invalid provider payment id");
+        }
+
+        Payment payment = paymentRepository
+                .findWithOptimisticLockByPaymentReference(paymentReference)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
+
+        if (payment.getStatus() != PaymentStatus.PROCESSING) {
+            throw new IllegalStateException(
+                    "Provider payment id can only be saved for a processing payment"
+            );
+        }
+
+        if (!providerOrderId.equals(payment.getProviderReference())) {
+            throw new IllegalStateException(
+                    "Provider order id does not match the payment"
+            );
+        }
+
+        String existingPaymentId = payment.getProviderPaymentId();
+
+        if (existingPaymentId != null && !existingPaymentId.equals(providerPaymentId)) {
+            throw new IllegalStateException(
+                    "Provider payment id cannot be changed once assigned"
+            );
+        }
+
+        payment.setProviderPaymentId(providerPaymentId);
+
+        return paymentRepository.save(payment);
+    }
+
 
     @Transactional(readOnly = true)
     public Payment getPaymentByReference(String paymentReference, Long userId) {

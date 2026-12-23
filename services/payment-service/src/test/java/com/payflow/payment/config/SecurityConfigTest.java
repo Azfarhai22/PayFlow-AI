@@ -1,6 +1,7 @@
-
 package com.payflow.payment.config;
 
+import com.payflow.payment.client.RazorpayClient;
+import com.payflow.payment.client.RazorpaySignatureVerifier;
 import com.payflow.payment.controller.PaymentController;
 import com.payflow.payment.exception.PaymentNotFoundException;
 import com.payflow.payment.security.JwtAuthenticationFilter;
@@ -36,6 +37,15 @@ class SecurityConfigTest {
 
     @MockitoBean
     private PaymentOrchestrator paymentOrchestrator;
+
+    @MockitoBean
+    private RazorpayClient razorpayClient;
+
+    @MockitoBean
+    private RazorpaySignatureVerifier razorpaySignatureVerifier;
+
+    @MockitoBean
+    private RazorpayProperties razorpayProperties;
 
     @Test
     void shouldRejectRequestWithoutJwt() throws Exception {

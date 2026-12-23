@@ -16,11 +16,18 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByPaymentReference(String paymentReference);
 
+    Optional<Payment> findByProviderReference(String providerReference);
+
     List<Payment> findByUserIdOrderByCreatedAtDesc(Long userId);
 
     @Lock(LockModeType.OPTIMISTIC)
     Optional<Payment> findWithOptimisticLockByPaymentReference(
             String paymentReference
+    );
+
+    @Lock(LockModeType.OPTIMISTIC)
+    Optional<Payment> findWithOptimisticLockByProviderReference(
+            String providerReference
     );
 
     @Query(value = """

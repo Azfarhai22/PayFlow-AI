@@ -41,12 +41,12 @@ public class PaymentOrchestrator {
         );
 
         if (payment.getStatus() == PaymentStatus.SUCCESS
-                || payment.getStatus() == PaymentStatus.FAILED) {
+                || payment.getStatus() == PaymentStatus.FAILED
+                || payment.getStatus() == PaymentStatus.REQUIRES_RECONCILIATION) {
             return payment;
         }
 
-        // A repeated request must never start a second asynchronous provider
-        // transaction. Recovery will verify the already-created provider reference.
+        // Never create a second Razorpay order for an existing processing payment.
         if (payment.getStatus() == PaymentStatus.PROCESSING
                 && payment.getPaymentMethod() != PaymentMethod.WALLET) {
             return paymentService.getPaymentByReference(
@@ -92,6 +92,9 @@ public class PaymentOrchestrator {
                         PaymentStatus.SUCCESS
                 );
             }
+
+            // CUSTOMER_ACTION_REQUIRED and PROCESSING remain PROCESSING.
+            // Razorpay webhook/status verification will confirm final outcome.
 
         } catch (WalletDebitRejectedException exception) {
             paymentService.updatePaymentStatus(
