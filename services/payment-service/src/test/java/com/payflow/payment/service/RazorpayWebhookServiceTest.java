@@ -36,16 +36,17 @@ class RazorpayWebhookServiceTest {
         when(razorpayClient.fetchPayment(PAYMENT_ID)).thenReturn(provider);
         webhookService.processWebhook(EVENT_ID, body("payment.captured"));
         verify(transactionService).processVerifiedWebhook(
-                EVENT_ID, "payment.captured", ORDER_ID, PAYMENT_ID, provider, List.of());
+                EVENT_ID, "payment.captured", ORDER_ID, PAYMENT_ID, provider, null);
+        verify(razorpayClient, never()).fetchPaymentsForOrder(anyString());
     }
 
     @Test void failedEventFetchesOrderAttemptsBeforeTransaction() {
         var provider = new RazorpayClient.RazorpayPaymentResponse(
                 PAYMENT_ID, ORDER_ID, "failed", 50000L, "INR");
-        var attempts = List.of(provider);
+        var attempts = new RazorpayClient.RazorpayOrderPaymentsResponse(
+                1, List.of(provider));
         when(razorpayClient.fetchPayment(PAYMENT_ID)).thenReturn(provider);
-        when(razorpayClient.fetchPaymentsForOrder(ORDER_ID))
-                .thenReturn(new RazorpayClient.RazorpayOrderPaymentsResponse(attempts));
+        when(razorpayClient.fetchPaymentsForOrder(ORDER_ID)).thenReturn(attempts);
         webhookService.processWebhook(EVENT_ID, body("payment.failed"));
         verify(transactionService).processVerifiedWebhook(
                 EVENT_ID, "payment.failed", ORDER_ID, PAYMENT_ID, provider, attempts);
