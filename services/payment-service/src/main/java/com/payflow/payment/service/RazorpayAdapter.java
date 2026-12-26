@@ -19,22 +19,14 @@ public class RazorpayAdapter implements PaymentAdapter {
     }
 
     @Override
-    public PaymentInitiationResult initiate(
-            PaymentInitiationRequest request
-    ) {
-        RazorpayClient.RazorpayOrderResponse order =
-                razorpayClient.createOrder(request);
-
+    public PaymentInitiationResult initiate(PaymentInitiationRequest request) {
+        RazorpayClient.RazorpayOrderResponse order = razorpayClient.createOrder(request);
         return new PaymentInitiationResult(
-                PaymentInitiationOutcome.CUSTOMER_ACTION_REQUIRED,
-                order.id(),
-                null
-        );
+                PaymentInitiationOutcome.CUSTOMER_ACTION_REQUIRED, order.id(), null);
     }
 
     @Override
     public PaymentProviderStatus verifyStatus(String providerReference) {
-
         if (providerReference == null || providerReference.isBlank()) {
             return PaymentProviderStatus.UNKNOWN;
         }
@@ -42,36 +34,31 @@ public class RazorpayAdapter implements PaymentAdapter {
         RazorpayClient.RazorpayOrderPaymentsResponse response =
                 razorpayClient.fetchPaymentsForOrder(providerReference);
 
-        if (response.items().isEmpty()) {
+        if (!isComplete(response) || response.items().isEmpty()) {
             return PaymentProviderStatus.UNKNOWN;
         }
 
         boolean captured = response.items().stream()
-                .anyMatch(payment ->
-                        "captured".equalsIgnoreCase(payment.status()));
-
+                .anyMatch(payment -> "captured".equalsIgnoreCase(payment.status()));
         if (captured) {
             return PaymentProviderStatus.SUCCESS;
         }
 
         boolean allFailed = response.items().stream()
-                .allMatch(payment ->
-                        "failed".equalsIgnoreCase(payment.status()));
-
+                .allMatch(payment -> "failed".equalsIgnoreCase(payment.status()));
         if (allFailed) {
             return PaymentProviderStatus.FAILED;
         }
 
         boolean pending = response.items().stream()
-                .allMatch(payment ->
-                        "created".equalsIgnoreCase(payment.status())
-                                || "authorized".equalsIgnoreCase(payment.status())
-                                || "failed".equalsIgnoreCase(payment.status()));
+                .allMatch(payment -> "created".equalsIgnoreCase(payment.status())
+                        || "authorized".equalsIgnoreCase(payment.status())
+                        || "failed".equalsIgnoreCase(payment.status()));
+        return pending ? PaymentProviderStatus.PENDING : PaymentProviderStatus.UNKNOWN;
+    }
 
-        if (pending) {
-            return PaymentProviderStatus.PENDING;
-        }
-
-        return PaymentProviderStatus.UNKNOWN;
+    private boolean isComplete(RazorpayClient.RazorpayOrderPaymentsResponse response) {
+        return response != null && response.count() != null && response.count() >= 0
+                && response.items() != null && response.count() == response.items().size();
     }
 }

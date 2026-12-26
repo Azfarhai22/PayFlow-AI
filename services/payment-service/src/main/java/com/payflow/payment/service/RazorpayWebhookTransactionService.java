@@ -8,6 +8,7 @@ import com.payflow.payment.repository.PaymentRepository;
 import com.payflow.payment.repository.RazorpayWebhookEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
@@ -33,7 +34,7 @@ public class RazorpayWebhookTransactionService {
     public void processVerifiedWebhook(String eventId, String eventType,
             String providerOrderId, String providerPaymentId,
             RazorpayClient.RazorpayPaymentResponse providerPayment,
-            List<RazorpayClient.RazorpayPaymentResponse> attempts) {
+            RazorpayClient.RazorpayOrderPaymentsResponse attemptsResponse) {
         if (webhookEventRepository.insertIfAbsent(eventId, eventType) == 0) {
             return;
         }
@@ -57,13 +58,17 @@ public class RazorpayWebhookTransactionService {
         }
 
         if (!"payment.failed".equals(eventType)
-                || !"failed".equalsIgnoreCase(providerPayment.status())
-                || attempts == null || attempts.isEmpty()) {
+                || !"failed".equalsIgnoreCase(providerPayment.status())) {
             return;
         }
 
+        if (!isComplete(attemptsResponse) || attemptsResponse.items().isEmpty()) {
+            return;
+        }
+
+        List<RazorpayClient.RazorpayPaymentResponse> attempts = attemptsResponse.items();
         for (RazorpayClient.RazorpayPaymentResponse attempt : attempts) {
-            if (attempt == null || attempt.id() == null) {
+            if (attempt == null || attempt.id() == null || attempt.id().isBlank()) {
                 throw new IllegalArgumentException("Invalid Razorpay order payment attempt");
             }
             validatePayment(payment, attempt, attempt.id(), providerOrderId);
@@ -81,6 +86,11 @@ public class RazorpayWebhookTransactionService {
                 attempt -> "failed".equalsIgnoreCase(attempt.status()))) {
             completePayment(payment, providerOrderId, providerPaymentId, PaymentStatus.FAILED);
         }
+    }
+
+    private boolean isComplete(RazorpayClient.RazorpayOrderPaymentsResponse response) {
+        return response != null && response.count() != null && response.count() >= 0
+                && response.items() != null && response.count() == response.items().size();
     }
 
     private void validatePayment(Payment payment,

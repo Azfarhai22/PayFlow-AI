@@ -4,147 +4,84 @@ import com.payflow.payment.client.RazorpayClient;
 import com.payflow.payment.entity.PaymentMethod;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class RazorpayAdapterTest {
-
     private RazorpayClient razorpayClient;
     private RazorpayAdapter razorpayAdapter;
 
-    @BeforeEach
-    void setUp() {
+    @BeforeEach void setUp() {
         razorpayClient = mock(RazorpayClient.class);
         razorpayAdapter = new RazorpayAdapter(razorpayClient);
     }
 
-    @Test
-    void shouldSupportUpiPaymentMethod() {
+    @Test void shouldSupportUpiPaymentMethod() {
         assertEquals(PaymentMethod.UPI, razorpayAdapter.supportedMethod());
     }
 
-    @Test
-    void shouldReturnSuccessWhenPaymentIsCaptured() {
+    @Test void shouldReturnSuccessWhenPaymentIsCaptured() {
         when(razorpayClient.fetchPaymentsForOrder("order_123"))
-                .thenReturn(response(
-                        payment("pay_123", "captured")
-                ));
-
-        assertEquals(
-                PaymentProviderStatus.SUCCESS,
-                razorpayAdapter.verifyStatus("order_123")
-        );
+                .thenReturn(response(payment("pay_123", "captured")));
+        assertEquals(PaymentProviderStatus.SUCCESS, razorpayAdapter.verifyStatus("order_123"));
     }
 
-    @Test
-    void shouldReturnFailedWhenAllPaymentsFailed() {
+    @Test void shouldReturnFailedWhenAllPaymentsFailed() {
         when(razorpayClient.fetchPaymentsForOrder("order_123"))
-                .thenReturn(response(
-                        payment("pay_123", "failed"),
-                        payment("pay_124", "failed")
-                ));
-
-        assertEquals(
-                PaymentProviderStatus.FAILED,
-                razorpayAdapter.verifyStatus("order_123")
-        );
+                .thenReturn(response(payment("pay_123", "failed"), payment("pay_124", "failed")));
+        assertEquals(PaymentProviderStatus.FAILED, razorpayAdapter.verifyStatus("order_123"));
     }
 
-    @Test
-    void shouldReturnPendingWhenPaymentIsCreated() {
+    @Test void shouldReturnPendingWhenPaymentIsCreated() {
         when(razorpayClient.fetchPaymentsForOrder("order_123"))
-                .thenReturn(response(
-                        payment("pay_123", "created")
-                ));
-
-        assertEquals(
-                PaymentProviderStatus.PENDING,
-                razorpayAdapter.verifyStatus("order_123")
-        );
+                .thenReturn(response(payment("pay_123", "created")));
+        assertEquals(PaymentProviderStatus.PENDING, razorpayAdapter.verifyStatus("order_123"));
     }
 
-    @Test
-    void shouldReturnPendingWhenPaymentIsAuthorized() {
+    @Test void shouldReturnPendingWhenPaymentIsAuthorized() {
         when(razorpayClient.fetchPaymentsForOrder("order_123"))
-                .thenReturn(response(
-                        payment("pay_123", "authorized")
-                ));
-
-        assertEquals(
-                PaymentProviderStatus.PENDING,
-                razorpayAdapter.verifyStatus("order_123")
-        );
+                .thenReturn(response(payment("pay_123", "authorized")));
+        assertEquals(PaymentProviderStatus.PENDING, razorpayAdapter.verifyStatus("order_123"));
     }
 
-    @Test
-    void shouldReturnPendingWhenOneAttemptFailedAndAnotherIsCreated() {
+    @Test void shouldReturnPendingWhenOneAttemptFailedAndAnotherIsCreated() {
         when(razorpayClient.fetchPaymentsForOrder("order_123"))
-                .thenReturn(response(
-                        payment("pay_123", "failed"),
-                        payment("pay_124", "created")
-                ));
-
-        assertEquals(
-                PaymentProviderStatus.PENDING,
-                razorpayAdapter.verifyStatus("order_123")
-        );
+                .thenReturn(response(payment("pay_123", "failed"), payment("pay_124", "created")));
+        assertEquals(PaymentProviderStatus.PENDING, razorpayAdapter.verifyStatus("order_123"));
     }
 
-    @Test
-    void shouldReturnUnknownWhenNoPaymentsExist() {
-        when(razorpayClient.fetchPaymentsForOrder("order_123"))
-                .thenReturn(response());
-
-        assertEquals(
-                PaymentProviderStatus.UNKNOWN,
-                razorpayAdapter.verifyStatus("order_123")
-        );
+    @Test void shouldReturnUnknownWhenNoPaymentsExist() {
+        when(razorpayClient.fetchPaymentsForOrder("order_123")).thenReturn(response());
+        assertEquals(PaymentProviderStatus.UNKNOWN, razorpayAdapter.verifyStatus("order_123"));
     }
 
-    @Test
-    void shouldReturnUnknownWhenPaymentHasUnknownStatus() {
+    @Test void shouldReturnUnknownWhenPaymentHasUnknownStatus() {
         when(razorpayClient.fetchPaymentsForOrder("order_123"))
-                .thenReturn(response(
-                        payment("pay_123", "refunded")
-                ));
-
-        assertEquals(
-                PaymentProviderStatus.UNKNOWN,
-                razorpayAdapter.verifyStatus("order_123")
-        );
+                .thenReturn(response(payment("pay_123", "refunded")));
+        assertEquals(PaymentProviderStatus.UNKNOWN, razorpayAdapter.verifyStatus("order_123"));
     }
 
-    @Test
-    void shouldReturnUnknownForBlankOrderId() {
-        assertEquals(
-                PaymentProviderStatus.UNKNOWN,
-                razorpayAdapter.verifyStatus(" ")
-        );
+    @Test void shouldReturnUnknownWhenCollectionCountDoesNotMatchItems() {
+        when(razorpayClient.fetchPaymentsForOrder("order_123"))
+                .thenReturn(new RazorpayClient.RazorpayOrderPaymentsResponse(
+                        2, List.of(payment("pay_123", "failed"))));
+        assertEquals(PaymentProviderStatus.UNKNOWN, razorpayAdapter.verifyStatus("order_123"));
+    }
 
+    @Test void shouldReturnUnknownForBlankOrderId() {
+        assertEquals(PaymentProviderStatus.UNKNOWN, razorpayAdapter.verifyStatus(" "));
         verifyNoInteractions(razorpayClient);
     }
 
     private RazorpayClient.RazorpayOrderPaymentsResponse response(
-            RazorpayClient.RazorpayPaymentResponse... payments
-    ) {
+            RazorpayClient.RazorpayPaymentResponse... payments) {
         return new RazorpayClient.RazorpayOrderPaymentsResponse(
-                List.of(payments)
-        );
+                payments.length, List.of(payments));
     }
 
-    private RazorpayClient.RazorpayPaymentResponse payment(
-            String paymentId,
-            String status
-    ) {
+    private RazorpayClient.RazorpayPaymentResponse payment(String paymentId, String status) {
         return new RazorpayClient.RazorpayPaymentResponse(
-                paymentId,
-                "order_123",
-                status,
-                50000L,
-                "INR"
-        );
+                paymentId, "order_123", status, 50000L, "INR");
     }
 }

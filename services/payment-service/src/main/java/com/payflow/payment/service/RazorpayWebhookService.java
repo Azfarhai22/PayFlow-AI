@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.payflow.payment.client.RazorpayClient;
 import org.springframework.stereotype.Service;
-import java.util.List;
 
 @Service
 public class RazorpayWebhookService {
@@ -52,14 +51,14 @@ public class RazorpayWebhookService {
             throw new IllegalArgumentException("Webhook payment or order ID is missing");
         }
 
-        // External provider calls intentionally happen before the database transaction.
+        // Provider network calls intentionally happen before the database transaction.
         RazorpayClient.RazorpayPaymentResponse providerPayment =
                 razorpayClient.fetchPayment(providerPaymentId);
-        List<RazorpayClient.RazorpayPaymentResponse> attempts = List.of();
+        RazorpayClient.RazorpayOrderPaymentsResponse attempts = null;
 
         if ("payment.failed".equals(eventType) && providerPayment != null
                 && "failed".equalsIgnoreCase(providerPayment.status())) {
-            attempts = razorpayClient.fetchPaymentsForOrder(providerOrderId).items();
+            attempts = razorpayClient.fetchPaymentsForOrder(providerOrderId);
         }
 
         transactionService.processVerifiedWebhook(eventId, eventType, providerOrderId,

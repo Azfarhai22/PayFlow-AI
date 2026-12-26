@@ -29,8 +29,7 @@ class RazorpayWebhookTransactionServiceTest {
     private static final String PAY = "pay_123";
 
     @BeforeEach void setUp() {
-        service = new RazorpayWebhookTransactionService(
-                eventRepository, paymentRepository, paymentService);
+        service = new RazorpayWebhookTransactionService(eventRepository, paymentRepository, paymentService);
         payment = new Payment();
         payment.setPaymentReference("PAY-123");
         payment.setAmount(new BigDecimal("500.00"));
@@ -43,6 +42,10 @@ class RazorpayWebhookTransactionServiceTest {
     private RazorpayClient.RazorpayPaymentResponse attempt(String id, String status) {
         return new RazorpayClient.RazorpayPaymentResponse(id, ORDER, status, 50000L, "INR");
     }
+    private RazorpayClient.RazorpayOrderPaymentsResponse attempts(
+            RazorpayClient.RazorpayPaymentResponse... values) {
+        return new RazorpayClient.RazorpayOrderPaymentsResponse(values.length, List.of(values));
+    }
     private void paymentExists() {
         when(paymentRepository.findWithOptimisticLockByProviderReference(ORDER))
                 .thenReturn(Optional.of(payment));
@@ -51,7 +54,7 @@ class RazorpayWebhookTransactionServiceTest {
     @Test void duplicateEventDoesNotTouchPayment() {
         when(eventRepository.insertIfAbsent(EVENT, "payment.captured")).thenReturn(0);
         service.processVerifiedWebhook(EVENT, "payment.captured", ORDER, PAY,
-                attempt(PAY, "captured"), List.of());
+                attempt(PAY, "captured"), null);
         verifyNoInteractions(paymentRepository, paymentService);
     }
 
@@ -59,7 +62,7 @@ class RazorpayWebhookTransactionServiceTest {
         when(eventRepository.insertIfAbsent(EVENT, "payment.captured")).thenReturn(1);
         paymentExists();
         service.processVerifiedWebhook(EVENT, "payment.captured", ORDER, PAY,
-                attempt(PAY, "captured"), List.of());
+                attempt(PAY, "captured"), null);
         verify(paymentService).saveProviderPaymentId("PAY-123", ORDER, PAY);
         verify(paymentService).updatePaymentStatus("PAY-123", PaymentStatus.SUCCESS);
     }
@@ -68,8 +71,8 @@ class RazorpayWebhookTransactionServiceTest {
         when(eventRepository.insertIfAbsent(EVENT, "payment.failed")).thenReturn(1);
         paymentExists();
         service.processVerifiedWebhook(EVENT, "payment.failed", ORDER, PAY,
-                attempt(PAY, "failed"),
-                List.of(attempt(PAY, "failed"), attempt("pay_456", "failed")));
+                attempt(PAY, "failed"), attempts(
+                        attempt(PAY, "failed"), attempt("pay_456", "failed")));
         verify(paymentService).updatePaymentStatus("PAY-123", PaymentStatus.FAILED);
     }
 
@@ -77,8 +80,8 @@ class RazorpayWebhookTransactionServiceTest {
         when(eventRepository.insertIfAbsent(EVENT, "payment.failed")).thenReturn(1);
         paymentExists();
         service.processVerifiedWebhook(EVENT, "payment.failed", ORDER, PAY,
-                attempt(PAY, "failed"),
-                List.of(attempt(PAY, "failed"), attempt("pay_456", "created")));
+                attempt(PAY, "failed"), attempts(
+                        attempt(PAY, "failed"), attempt("pay_456", "created")));
         verifyNoInteractions(paymentService);
     }
 
@@ -86,10 +89,20 @@ class RazorpayWebhookTransactionServiceTest {
         when(eventRepository.insertIfAbsent(EVENT, "payment.failed")).thenReturn(1);
         paymentExists();
         service.processVerifiedWebhook(EVENT, "payment.failed", ORDER, PAY,
-                attempt(PAY, "failed"),
-                List.of(attempt(PAY, "failed"), attempt("pay_456", "captured")));
+                attempt(PAY, "failed"), attempts(
+                        attempt(PAY, "failed"), attempt("pay_456", "captured")));
         verify(paymentService).saveProviderPaymentId("PAY-123", ORDER, "pay_456");
         verify(paymentService).updatePaymentStatus("PAY-123", PaymentStatus.SUCCESS);
+    }
+
+    @Test void incompleteAttemptCollectionDoesNotMarkPaymentFailed() {
+        when(eventRepository.insertIfAbsent(EVENT, "payment.failed")).thenReturn(1);
+        paymentExists();
+        var incomplete = new RazorpayClient.RazorpayOrderPaymentsResponse(
+                2, List.of(attempt(PAY, "failed")));
+        service.processVerifiedWebhook(EVENT, "payment.failed", ORDER, PAY,
+                attempt(PAY, "failed"), incomplete);
+        verifyNoInteractions(paymentService);
     }
 
     @Test void rejectsMismatchedProviderAmount() {
@@ -97,7 +110,7 @@ class RazorpayWebhookTransactionServiceTest {
         paymentExists();
         var wrong = new RazorpayClient.RazorpayPaymentResponse(PAY, ORDER, "captured", 10000L, "INR");
         assertThrows(IllegalArgumentException.class, () ->
-                service.processVerifiedWebhook(EVENT, "payment.captured", ORDER, PAY, wrong, List.of()));
+                service.processVerifiedWebhook(EVENT, "payment.captured", ORDER, PAY, wrong, null));
         verifyNoInteractions(paymentService);
     }
 }
