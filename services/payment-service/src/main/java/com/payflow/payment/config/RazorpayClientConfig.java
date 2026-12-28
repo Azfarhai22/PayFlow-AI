@@ -40,6 +40,7 @@ public class RazorpayClientConfig {
         log.info("Razorpay credential fingerprints (SHA-256, first 12 hex): keyId={}, keySecret={}",
                 fingerprint(keyId), fingerprint(keySecret));
         logCredentialPropertySources(environment);
+        logRawEnvironmentVariableDiagnostic();
 
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
@@ -73,6 +74,23 @@ public class RazorpayClientConfig {
                 );
             }
         }
+    }
+
+    /**
+     * Compares the raw process environment variable with Spring's resolved
+     * property without exposing either credential value.
+     */
+    private void logRawEnvironmentVariableDiagnostic() {
+        String environmentSecret = System.getenv("RAZORPAY_KEY_SECRET");
+        String systemPropertySecret = System.getProperty("RAZORPAY_KEY_SECRET");
+
+        log.info(
+                "Razorpay raw secret sources: environmentVariablePresent={}, environmentVariableFingerprint={}, systemPropertyPresent={}, systemPropertyFingerprint={}",
+                environmentSecret != null && !environmentSecret.isBlank(),
+                fingerprint(environmentSecret),
+                systemPropertySecret != null && !systemPropertySecret.isBlank(),
+                fingerprint(systemPropertySecret)
+        );
     }
 
     private String fingerprint(String value) {
