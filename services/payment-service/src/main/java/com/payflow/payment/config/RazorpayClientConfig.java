@@ -81,6 +81,13 @@ public class RazorpayClientConfig {
      * property without exposing either credential value.
      */
     private void logRawEnvironmentVariableDiagnostic() {
+        log.info(
+                "Razorpay process environment presence: keyId={}, keySecret={}, webhookSecret={}",
+                isPresentInProcessEnvironment("RAZORPAY_KEY_ID"),
+                isPresentInProcessEnvironment("RAZORPAY_KEY_SECRET"),
+                isPresentInProcessEnvironment("RAZORPAY_WEBHOOK_SECRET")
+        );
+
         String environmentSecret = System.getenv("RAZORPAY_KEY_SECRET");
         String systemPropertySecret = System.getProperty("RAZORPAY_KEY_SECRET");
 
@@ -91,6 +98,11 @@ public class RazorpayClientConfig {
                 systemPropertySecret != null && !systemPropertySecret.isBlank(),
                 fingerprint(systemPropertySecret)
         );
+    }
+
+    private boolean isPresentInProcessEnvironment(String name) {
+        String value = System.getenv(name);
+        return value != null && !value.isBlank();
     }
 
     private String fingerprint(String value) {
