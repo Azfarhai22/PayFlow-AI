@@ -1,6 +1,6 @@
 package com.payflow.payment.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.payflow.payment.client.RazorpayClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ class RazorpayWebhookServiceTest {
 
     @BeforeEach void setUp() {
         webhookService = new RazorpayWebhookService(
-                new ObjectMapper(), razorpayClient, transactionService);
+                JsonMapper.builder().build(), razorpayClient, transactionService);
     }
 
     private String body(String event) {
