@@ -2,6 +2,8 @@ package com.payflow.payment.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.PropertySource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.client.RestClient;
@@ -22,7 +24,8 @@ public class RazorpayClientConfig {
     @Bean
     public RestClient razorpayRestClient(
             RestClient.Builder builder,
-            RazorpayProperties razorpayProperties
+            RazorpayProperties razorpayProperties,
+            ConfigurableEnvironment environment
     ) {
         String keyId = razorpayProperties.keyId();
         String keySecret = razorpayProperties.keySecret();
@@ -36,6 +39,7 @@ public class RazorpayClientConfig {
         );
         log.info("Razorpay credential fingerprints (SHA-256, first 12 hex): keyId={}, keySecret={}",
                 fingerprint(keyId), fingerprint(keySecret));
+        logCredentialPropertySources(environment);
 
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
@@ -51,6 +55,26 @@ public class RazorpayClientConfig {
                 .requestFactory(requestFactory)
                 .build();
     }
+    /**
+     * Logs only non-reversible fingerprints of property-source candidates.
+     * This helps identify which Spring property source supplies the Razorpay
+     * secret without exposing the credential itself.
+     */
+    private void logCredentialPropertySources(ConfigurableEnvironment environment) {
+        String propertyName = "razorpay.key-secret";
+        for (PropertySource<?> propertySource : environment.getPropertySources()) {
+            Object candidate = propertySource.getProperty(propertyName);
+            if (candidate instanceof String value && !value.isBlank()) {
+                log.info(
+                        "Razorpay property source: property={}, source={}, fingerprint={}",
+                        propertyName,
+                        propertySource.getName(),
+                        fingerprint(value)
+                );
+            }
+        }
+    }
+
     private String fingerprint(String value) {
         if (value == null) {
             return "missing";
