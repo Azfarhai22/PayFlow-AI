@@ -88,6 +88,14 @@ public class RazorpayClientConfig {
                 isPresentInProcessEnvironment("RAZORPAY_WEBHOOK_SECRET")
         );
 
+        log.info(
+                "Razorpay-related environment variable names visible to Java: {}",
+                System.getenv().keySet().stream()
+                        .filter(name -> name.toUpperCase(java.util.Locale.ROOT).contains("RAZORPAY"))
+                        .sorted()
+                        .toList()
+        );
+
         String environmentSecret = System.getenv("RAZORPAY_KEY_SECRET");
         String systemPropertySecret = System.getProperty("RAZORPAY_KEY_SECRET");
 
