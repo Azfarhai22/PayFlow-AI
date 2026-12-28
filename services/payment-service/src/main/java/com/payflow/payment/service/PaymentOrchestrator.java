@@ -6,10 +6,14 @@ import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.WalletDebitRejectedException;
 import com.payflow.payment.exception.WalletOutcomeUnknownException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class PaymentOrchestrator {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentOrchestrator.class);
 
     private final PaymentService paymentService;
     private final PaymentAdapterRegistry adapterRegistry;
@@ -104,6 +108,14 @@ public class PaymentOrchestrator {
 
         } catch (WalletOutcomeUnknownException exception) {
             // Keep payment in PROCESSING for idempotent wallet recovery.
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Payment initiation failed for reference: {} using method: {}",
+                    payment.getPaymentReference(),
+                    paymentMethod,
+                    exception
+            );
+            throw exception;
         }
 
         return paymentService.getPaymentByReference(
