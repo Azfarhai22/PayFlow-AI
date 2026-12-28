@@ -11,8 +11,6 @@ import org.springframework.stereotype.Repository;
 public interface RazorpayWebhookEventRepository
         extends JpaRepository<RazorpayWebhookEvent, Long> {
 
-    boolean existsByEventId(String eventId);
-
     @Modifying
     @Query(value = """
         INSERT INTO razorpay_webhook_events (
