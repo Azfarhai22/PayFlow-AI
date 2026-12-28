@@ -7,11 +7,17 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.Map;
 
 @Component
 public class RazorpayClient {
+
+    private static final Logger log = LoggerFactory.getLogger(RazorpayClient.class);
 
     private final RestClient razorpayRestClient;
     private final RazorpayProperties razorpayProperties;
@@ -32,19 +38,33 @@ public class RazorpayClient {
                 "receipt", request.paymentReference()
         );
 
-        RazorpayOrderResponse response = razorpayRestClient.post()
-                .uri("/orders")
-                .contentType(MediaType.APPLICATION_JSON)
-                .headers(headers -> headers.setBasicAuth(
-                        razorpayProperties.keyId(), razorpayProperties.keySecret()))
-                .body(orderRequest)
-                .retrieve()
-                .body(RazorpayOrderResponse.class);
+        try {
+            RazorpayOrderResponse response = razorpayRestClient.post()
+                    .uri("/orders")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .headers(headers -> headers.setBasicAuth(
+                            razorpayProperties.keyId(), razorpayProperties.keySecret()))
+                    .body(orderRequest)
+                    .retrieve()
+                    .body(RazorpayOrderResponse.class);
 
-        if (response == null || response.id() == null || response.id().isBlank()) {
-            throw new IllegalStateException("Razorpay returned an invalid order response");
+            if (response == null || response.id() == null || response.id().isBlank()) {
+                throw new IllegalStateException(
+                        "Razorpay returned an invalid order response");
+            }
+            return response;
+
+        } catch (RestClientResponseException exception) {
+            log.error(
+                    "Razorpay order creation rejected. HTTP status: {}, response body: {}",
+                    exception.getStatusCode().value(),
+                    exception.getResponseBodyAsString()
+            );
+            throw exception;
+        } catch (RestClientException exception) {
+            log.error("Razorpay order creation failed due to a client or network error", exception);
+            throw exception;
         }
-        return response;
     }
 
     public RazorpayPaymentResponse fetchPayment(String paymentId) {
