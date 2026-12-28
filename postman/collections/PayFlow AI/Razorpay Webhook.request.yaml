@@ -1,0 +1,56 @@
+$kind: http-request
+description: ""
+url: http://localhost:8083/api/v1/payments/webhook/razorpay
+method: POST
+
+headers:
+  x-razorpay-event-id: evt_test_001
+
+body:
+  type: json
+  content: |-
+    {
+      "entity": "event",
+      "account_id": "acc_test_123",
+      "event": "test.event",
+      "payload": {
+        "payment": {
+          "entity": {
+            "id": "pay_test_123",
+            "order_id": "order_test_123",
+            "status": "captured",
+            "amount": 10000,
+            "currency": "INR"
+          }
+        }
+      }
+    }
+
+scripts:
+  - type: beforeRequest
+    code: |-
+      const secret = await pm.vault.get("RAZORPAY_WEBHOOK_SECRET");
+      const body = pm.request.body.raw;
+
+      if (!secret) {
+          throw new Error("Webhook secret variable is missing");
+      }
+
+      const signature = CryptoJS.HmacSHA256(body, secret)
+          .toString(CryptoJS.enc.Hex);
+
+      pm.request.headers.upsert({
+          key: "X-Razorpay-Signature",
+          value: signature
+      });
+
+      pm.request.headers.upsert({
+          key: "x-razorpay-event-id",
+          value: "evt_test_001"
+      });
+
+      console.log("Body length:", body.length);
+      console.log("Signature generated:", Boolean(signature));
+    language: text/javascript
+
+order: 1000
