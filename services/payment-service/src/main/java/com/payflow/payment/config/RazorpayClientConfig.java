@@ -9,6 +9,10 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 
 @Configuration
 public class RazorpayClientConfig {
@@ -30,6 +34,8 @@ public class RazorpayClientConfig {
                         keyId != null && keyId.startsWith("rzp_live_") ? "rzp_live_" : "unknown",
                 keySecret != null && !keySecret.isBlank()
         );
+        log.info("Razorpay credential fingerprints (SHA-256, first 12 hex): keyId={}, keySecret={}",
+                fingerprint(keyId), fingerprint(keySecret));
 
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
@@ -44,5 +50,17 @@ public class RazorpayClientConfig {
                 .baseUrl(razorpayProperties.baseUrl())
                 .requestFactory(requestFactory)
                 .build();
+    }
+    private String fingerprint(String value) {
+        if (value == null) {
+            return "missing";
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest).substring(0, 12);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 }
