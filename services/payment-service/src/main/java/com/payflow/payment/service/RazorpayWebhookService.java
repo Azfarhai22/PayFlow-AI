@@ -1,19 +1,19 @@
 package com.payflow.payment.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.payflow.payment.client.RazorpayClient;
 import org.springframework.stereotype.Service;
 
 @Service
 public class RazorpayWebhookService {
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final RazorpayClient razorpayClient;
     private final RazorpayWebhookTransactionService transactionService;
 
-    public RazorpayWebhookService(ObjectMapper objectMapper, RazorpayClient razorpayClient,
+    public RazorpayWebhookService(JsonMapper jsonMapper, RazorpayClient razorpayClient,
                                   RazorpayWebhookTransactionService transactionService) {
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.razorpayClient = razorpayClient;
         this.transactionService = transactionService;
     }
@@ -28,7 +28,7 @@ public class RazorpayWebhookService {
 
         JsonNode root;
         try {
-            root = objectMapper.readTree(rawBody);
+            root = jsonMapper.readTree(rawBody);
         } catch (Exception exception) {
             throw new IllegalArgumentException("Invalid webhook JSON", exception);
         }
