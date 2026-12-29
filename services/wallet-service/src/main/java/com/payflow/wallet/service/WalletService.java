@@ -64,6 +64,11 @@ public class WalletService {
 
     @Transactional
     public Wallet creditWallet(Long userId, BigDecimal amount) {
+        return creditWallet(userId, amount, "Wallet credited successfully");
+    }
+
+    @Transactional
+    public Wallet creditWallet(Long userId, BigDecimal amount, String description) {
 
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException("Invalid user ID");
@@ -97,7 +102,7 @@ public class WalletService {
         transaction.setAmount(amount);
         transaction.setBalanceAfter(savedWallet.getBalance());
         transaction.setStatus("SUCCESS");
-        transaction.setDescription("Wallet credited successfully");
+        transaction.setDescription(description);
 
         walletTransactionRepository.save(transaction);
 
