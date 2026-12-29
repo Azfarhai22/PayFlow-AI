@@ -61,10 +61,12 @@ function formatMoney(amount: number, currency = 'INR') {
 }
 
 function formatDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
   return new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(new Date(value))
+  }).format(date)
 }
 
 function getErrorMessage(error: unknown) {
@@ -292,9 +294,14 @@ function Dashboard() {
               Latest activity from your Wallet Service
             </p>
           </div>
-          <Link to="/wallets" className="flex items-center gap-2 text-sm text-violet-300 hover:text-violet-200">
-            View wallet <ArrowRight size={16} />
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link to="/wallets" className="flex items-center gap-2 text-sm text-violet-300 hover:text-violet-200">
+              View wallet <ArrowRight size={16} />
+            </Link>
+            <Link to="/transactions" className="flex items-center gap-2 text-sm text-violet-300 hover:text-violet-200">
+              Full history <ArrowRight size={16} />
+            </Link>
+          </div>
         </div>
 
         {isLoading ? (
