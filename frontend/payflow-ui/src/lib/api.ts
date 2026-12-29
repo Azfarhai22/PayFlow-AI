@@ -8,7 +8,21 @@ const apiClient = axios.create({
   },
 })
 
+const publicAuthEndpoints = new Set([
+  '/v1/auth/register',
+  '/v1/auth/login',
+  '/v1/auth/refresh',
+  '/v1/auth/logout',
+])
+
 apiClient.interceptors.request.use((config) => {
+  const requestPath = config.url?.split('?')[0]
+
+  if (requestPath && publicAuthEndpoints.has(requestPath)) {
+    delete config.headers.Authorization
+    return config
+  }
+
   const accessToken = getAccessToken()
 
   if (accessToken) {
