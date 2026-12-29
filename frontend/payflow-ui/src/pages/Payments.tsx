@@ -29,10 +29,12 @@ function formatMoney(amount: number, currency = 'INR') {
 
 function formatDate(value: string) {
   if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
   return new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(new Date(value))
+  }).format(date)
 }
 
 function errorMessage(error: unknown) {
@@ -204,7 +206,7 @@ function Payments() {
       </header>
 
       <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4 text-sm text-cyan-200">
-        Sandbox only. No real money is transferred. UPI uses Razorpay Test Mode; wallet payments debit your demo wallet balance.
+        Sandbox only. No real money is transferred. Razorpay Checkout offers the payment methods enabled for your Test Mode account; wallet payments debit your demo wallet balance.
       </div>
 
       {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300"><AlertCircle size={18} className="mt-0.5 shrink-0" />{error}</div>}
@@ -254,16 +256,17 @@ function Payments() {
             <legend className="text-sm font-medium text-slate-300">Payment method</legend>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <button type="button" onClick={() => setMethod('UPI')} className={`rounded-xl border p-4 text-left transition ${method === 'UPI' ? 'border-violet-400 bg-violet-500/10' : 'border-white/10 bg-[#0B1226] hover:border-white/20'}`}>
-                <ArrowDownLeft size={19} className="mb-3 text-violet-300" /><span className="block text-sm font-semibold">UPI</span><span className="mt-1 block text-xs text-slate-400">Razorpay Test Mode</span>
+                <ArrowDownLeft size={19} className="mb-3 text-violet-300" /><span className="block text-sm font-semibold">Razorpay Checkout</span><span className="mt-1 block text-xs text-slate-400">UPI · Cards · Netbanking*</span>
               </button>
               <button type="button" onClick={() => setMethod('WALLET')} className={`rounded-xl border p-4 text-left transition ${method === 'WALLET' ? 'border-violet-400 bg-violet-500/10' : 'border-white/10 bg-[#0B1226] hover:border-white/20'}`}>
                 <Wallet size={19} className="mb-3 text-violet-300" /><span className="block text-sm font-semibold">Pay from wallet</span><span className="mt-1 block text-xs text-slate-400">Uses demo balance</span>
               </button>
             </div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">*Available methods depend on Razorpay account configuration and Test Mode support.</p>
           </fieldset>
 
           <button type="submit" disabled={isSubmitting} className="mt-6 w-full rounded-xl bg-gradient-to-r from-violet-600 to-blue-500 px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-            {isSubmitting ? 'Processing…' : method === 'UPI' ? 'Continue to test checkout' : 'Pay with wallet'}
+            {isSubmitting ? 'Processing…' : method === 'UPI' ? 'Continue to Razorpay Checkout' : 'Pay with wallet'}
           </button>
         </form>
 
