@@ -76,8 +76,11 @@ function Wallets() {
   const [isCreating, setIsCreating] = useState(false)
   const [error, setError] = useState('')
   const [walletMissing, setWalletMissing] = useState(false)
+  const [currentPage, setCurrentPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
 
-  const loadWallet = useCallback(async () => {
+  const loadWallet = useCallback(async (page = 0) => {
     setIsLoading(true)
     setError('')
     setWalletMissing(false)
@@ -85,13 +88,18 @@ function Wallets() {
     try {
       const [walletResponse, transactionsResponse] = await Promise.all([
         apiClient.get<WalletData>('/v1/wallets/me'),
-        apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=0&size=10'),
+        apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=' + page + '&size=10'),
       ])
       setWallet(walletResponse.data)
       setTransactions(transactionsResponse.data.content ?? [])
+      setCurrentPage(transactionsResponse.data.number ?? page)
+      setTotalPages(transactionsResponse.data.totalPages ?? 0)
+      setTotalElements(transactionsResponse.data.totalElements ?? 0)
     } catch (requestError) {
       setWallet(null)
       setTransactions([])
+      setTotalPages(0)
+      setTotalElements(0)
       if (axios.isAxiosError(requestError) && requestError.response?.status === 404) {
         setWalletMissing(true)
       } else {
@@ -103,7 +111,7 @@ function Wallets() {
   }, [])
 
   useEffect(() => {
-    void loadWallet()
+    void loadWallet(0)
   }, [loadWallet])
 
   const createWallet = async () => {
@@ -193,7 +201,7 @@ function Wallets() {
                 <h2 className="font-semibold">Recent wallet transactions</h2>
                 <p className="mt-1 text-xs text-slate-400">Latest activity returned by Wallet Service</p>
               </div>
-              <span className="text-xs text-slate-500">{transactions.length} shown</span>
+              <span className="text-xs text-slate-500">{totalElements} total</span>
             </div>
 
             {transactions.length === 0 ? (
@@ -226,6 +234,16 @@ function Wallets() {
                     </div>
                   )
                 })}
+              </div>
+            )}
+
+            {totalPages > 1 && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+                <p className="text-xs text-slate-400">Page {currentPage + 1} of {totalPages}</p>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => void loadWallet(currentPage - 1)} disabled={isLoading || currentPage === 0} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+                  <button type="button" onClick={() => void loadWallet(currentPage + 1)} disabled={isLoading || currentPage >= totalPages - 1} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+                </div>
               </div>
             )}
           </section>
