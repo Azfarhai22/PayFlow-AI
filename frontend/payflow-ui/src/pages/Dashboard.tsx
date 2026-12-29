@@ -6,8 +6,6 @@ import {
   ArrowUpRight,
   ArrowRight,
   Wallet,
-  TrendingUp,
-  TrendingDown,
   ShieldCheck,
   MoreHorizontal,
   RefreshCw,
