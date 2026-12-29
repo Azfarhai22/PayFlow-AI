@@ -1,4 +1,6 @@
-
+import { useCallback, useEffect, useState } from 'react'
+import axios from 'axios'
+import { Link } from 'react-router-dom'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -8,6 +10,9 @@ import {
   TrendingDown,
   ShieldCheck,
   MoreHorizontal,
+  RefreshCw,
+  CircleAlert,
+  Clock3,
 } from 'lucide-react'
 
 import {
@@ -19,6 +24,26 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
+import apiClient from '../lib/api'
+
+interface WalletData {
+  balance: number
+  currency: string
+}
+
+interface WalletTransaction {
+  id: number
+  type: string
+  amount: number
+  balanceAfter: number
+  status: string
+  description: string
+  createdAt: string
+}
+
+interface TransactionPage {
+  content: WalletTransaction[]
+}
 
 const cashFlowData = [
   { month: 'Jul', income: 42000, expenses: 28000 },
@@ -29,142 +54,175 @@ const cashFlowData = [
   { month: 'Dec', income: 82000, expenses: 48000 },
 ]
 
-const transactions = [
-  {
-    name: 'Salary Credit',
-    category: 'Income',
-    date: 'Today, 9:41 AM',
-    amount: '+₹85,000',
-    type: 'income',
-    initials: 'SC',
-  },
-  {
-    name: 'Amazon India',
-    category: 'Shopping',
-    date: 'Today, 8:20 AM',
-    amount: '-₹2,499',
-    type: 'expense',
-    initials: 'A',
-  },
-  {
-    name: 'Swiggy',
-    category: 'Food & Dining',
-    date: 'Yesterday, 7:15 PM',
-    amount: '-₹640',
-    type: 'expense',
-    initials: 'S',
-  },
-  {
-    name: 'Freelance Payment',
-    category: 'Income',
-    date: 'Yesterday, 11:30 AM',
-    amount: '+₹12,500',
-    type: 'income',
-    initials: 'FP',
-  },
-]
+function formatMoney(amount: number, currency = 'INR') {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+  }).format(amount)
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+}
+
+function getErrorMessage(error: unknown) {
+  if (axios.isAxiosError(error)) {
+    if (error.response?.status === 401) {
+      return 'Your session has expired. Please log in again.'
+    }
+    return error.response?.data?.detail
+      || error.response?.data?.message
+      || 'Unable to load dashboard data. Please try again.'
+  }
+  return 'Something went wrong while loading dashboard data.'
+}
 
 function Dashboard() {
+  const [wallet, setWallet] = useState<WalletData | null>(null)
+  const [transactions, setTransactions] = useState<WalletTransaction[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [walletMissing, setWalletMissing] = useState(false)
+
+  const loadDashboard = useCallback(async () => {
+    setIsLoading(true)
+    setError('')
+    setWalletMissing(false)
+
+    const [walletResult, transactionsResult] = await Promise.allSettled([
+      apiClient.get<WalletData>('/v1/wallets/me'),
+      apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=0&size=5'),
+    ])
+
+    if (walletResult.status === 'fulfilled') {
+      setWallet(walletResult.value.data)
+    } else {
+      setWallet(null)
+      if (
+        axios.isAxiosError(walletResult.reason)
+        && walletResult.reason.response?.status === 404
+      ) {
+        setWalletMissing(true)
+      } else {
+        setError(getErrorMessage(walletResult.reason))
+      }
+    }
+
+    if (transactionsResult.status === 'fulfilled') {
+      setTransactions(transactionsResult.value.data.content ?? [])
+    } else {
+      setTransactions([])
+      if (
+        !(
+          axios.isAxiosError(transactionsResult.reason)
+          && transactionsResult.reason.response?.status === 404
+        )
+      ) {
+        setError((current) => current || getErrorMessage(transactionsResult.reason))
+      }
+    }
+
+    setIsLoading(false)
+  }, [])
+
+  useEffect(() => {
+    void loadDashboard()
+  }, [loadDashboard])
+
+  const today = new Intl.DateTimeFormat('en-IN', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date())
+
   return (
     <div className="mx-auto max-w-[1500px] space-y-7">
-
-      {/* Page heading */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-400">
-            Monday, December 1, 2026
-          </p>
-
+          <p className="text-sm text-slate-400">{today}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
             Your financial overview
           </h1>
-
           <p className="mt-2 text-sm text-slate-400">
             Here's what's happening with your money.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs font-medium text-amber-300">
-          <span className="h-2 w-2 rounded-full bg-amber-400" />
-          Simulation Mode
-        </div>
+        <button
+          type="button"
+          onClick={() => void loadDashboard()}
+          disabled={isLoading}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#101A33] px-4 py-2.5 text-sm text-slate-200 transition hover:bg-[#18233e] disabled:opacity-50"
+        >
+          <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
+          Refresh
+        </button>
       </div>
 
-      {/* Balance cards */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {error && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300">
+          <CircleAlert size={18} className="mt-0.5 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
+      <section className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-5 sm:col-span-2">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-400">Total balance</p>
-
+            <p className="text-sm text-slate-400">Available wallet balance</p>
             <div className="rounded-xl bg-violet-500/15 p-2 text-violet-300">
               <Wallet size={19} />
             </div>
           </div>
 
           <h2 className="mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">
-            ₹4,28,650<span className="text-violet-300">.00</span>
+            {isLoading
+              ? 'Loading…'
+              : wallet
+                ? formatMoney(wallet.balance, wallet.currency)
+                : walletMissing
+                  ? 'No wallet yet'
+                  : '—'}
           </h2>
 
-          <div className="mt-5 flex items-center gap-2 text-xs text-slate-400">
-            <span className="flex items-center gap-1 text-emerald-400">
-              <TrendingUp size={14} /> 8.2%
-            </span>
-            compared with last month
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-400">Total income</p>
-
-            <div className="rounded-xl bg-emerald-500/15 p-2 text-emerald-400">
-              <ArrowDownLeft size={19} />
-            </div>
+          <div className="mt-5 text-xs text-slate-400">
+            {wallet
+              ? 'Live balance from Wallet Service'
+              : walletMissing
+                ? 'Create a wallet to start using PayFlow AI.'
+                : 'Balance is retrieved from your authenticated wallet.'}
           </div>
 
-          <h2 className="mt-5 text-2xl font-semibold">₹1,84,200</h2>
-
-          <p className="mt-5 flex items-center gap-1 text-xs text-emerald-400">
-            <TrendingUp size={14} /> 12.5% this month
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-400">Total expenses</p>
-
-            <div className="rounded-xl bg-rose-500/15 p-2 text-rose-400">
-              <ArrowUpRight size={19} />
-            </div>
-          </div>
-
-          <h2 className="mt-5 text-2xl font-semibold">₹96,430</h2>
-
-          <p className="mt-5 flex items-center gap-1 text-xs text-rose-400">
-            <TrendingDown size={14} /> 4.3% this month
-          </p>
+          {walletMissing && (
+            <Link
+              to="/wallets"
+              className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-violet-300 hover:text-violet-200"
+            >
+              Create your wallet <ArrowRight size={16} />
+            </Link>
+          )}
         </div>
       </section>
 
-      {/* Cash flow and risk overview */}
       <section className="grid gap-5 xl:grid-cols-3">
-
         <div className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-5 xl:col-span-2 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-semibold">Cash flow</h3>
               <p className="mt-1 text-xs text-slate-400">
-                Income vs expenses · Last 6 months
+                Sample data · Not connected to live transactions
               </p>
             </div>
-
             <div className="flex gap-4 text-xs">
               <span className="flex items-center gap-2 text-slate-300">
                 <span className="h-2 w-2 rounded-full bg-violet-400" />
                 Income
               </span>
-
               <span className="flex items-center gap-2 text-slate-300">
                 <span className="h-2 w-2 rounded-full bg-cyan-400" />
                 Expenses
@@ -176,42 +234,17 @@ function Dashboard() {
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={cashFlowData}>
                 <defs>
-                  <linearGradient
-                    id="incomeGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
+                  <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#8B5CF6" stopOpacity={0.3} />
                     <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0} />
                   </linearGradient>
-
-                  <linearGradient
-                    id="expenseGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
+                  <linearGradient id="expenseGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.2} />
                     <stop offset="95%" stopColor="#22D3EE" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-
-                <CartesianGrid
-                  stroke="#26334D"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-
-                <XAxis
-                  dataKey="month"
-                  stroke="#8491A8"
-                  tickLine={false}
-                  axisLine={false}
-                />
-
+                <CartesianGrid stroke="#26334D" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="month" stroke="#8491A8" tickLine={false} axisLine={false} />
                 <YAxis
                   stroke="#8491A8"
                   tickLine={false}
@@ -219,7 +252,6 @@ function Dashboard() {
                   tickFormatter={(value) => `₹${value / 1000}k`}
                   width={48}
                 />
-
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#101A33',
@@ -227,26 +259,10 @@ function Dashboard() {
                     borderRadius: '12px',
                     color: '#fff',
                   }}
-                  formatter={(value) => [
-                    `₹${Number(value).toLocaleString('en-IN')}`,
-                  ]}
+                  formatter={(value) => [`₹${Number(value).toLocaleString('en-IN')}`]}
                 />
-
-                <Area
-                  type="monotone"
-                  dataKey="income"
-                  stroke="#A78BFA"
-                  strokeWidth={2}
-                  fill="url(#incomeGradient)"
-                />
-
-                <Area
-                  type="monotone"
-                  dataKey="expenses"
-                  stroke="#22D3EE"
-                  strokeWidth={2}
-                  fill="url(#expenseGradient)"
-                />
+                <Area type="monotone" dataKey="income" stroke="#A78BFA" strokeWidth={2} fill="url(#incomeGradient)" />
+                <Area type="monotone" dataKey="expenses" stroke="#22D3EE" strokeWidth={2} fill="url(#expenseGradient)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -257,92 +273,76 @@ function Dashboard() {
             <h3 className="font-semibold">Risk overview</h3>
             <ShieldCheck className="text-emerald-400" size={20} />
           </div>
-
           <div className="mt-7 flex items-center justify-center">
             <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full border-[9px] border-emerald-400/20">
-              <span className="text-4xl font-semibold">92</span>
-              <span className="mt-1 text-xs text-slate-400">
-                Risk score
-              </span>
+              <span className="text-4xl font-semibold">—</span>
+              <span className="mt-1 text-xs text-slate-400">Risk score</span>
             </div>
           </div>
-
-          <p className="mt-6 text-center font-medium text-emerald-400">
-            Low Risk
-          </p>
-
+          <p className="mt-6 text-center font-medium text-slate-300">Not available</p>
           <p className="mt-2 text-center text-xs leading-5 text-slate-400">
-            Demo rule-based assessment. Not a live AI prediction.
+            Live risk analysis is not connected yet.
           </p>
-
-          <div className="mt-6 rounded-xl bg-white/[0.04] p-3 text-xs text-slate-400">
-            <div className="flex justify-between">
-              <span>Transactions monitored</span>
-              <span className="text-white">128</span>
-            </div>
-
-            <div className="mt-3 flex justify-between">
-              <span>Flagged in simulation</span>
-              <span className="text-amber-300">03</span>
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* Recent transactions */}
       <section className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-semibold">Recent transactions</h3>
             <p className="mt-1 text-xs text-slate-400">
-              Your latest account activity
+              Latest activity from your Wallet Service
             </p>
           </div>
-
-          <button className="flex items-center gap-2 text-sm text-violet-300 hover:text-violet-200">
-            View all <ArrowRight size={16} />
-          </button>
+          <Link to="/wallets" className="flex items-center gap-2 text-sm text-violet-300 hover:text-violet-200">
+            View wallet <ArrowRight size={16} />
+          </Link>
         </div>
 
-        <div className="mt-5 divide-y divide-white/[0.06]">
-          {transactions.map((transaction) => (
-            <div
-              key={transaction.name}
-              className="flex items-center justify-between gap-3 py-4"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-sm font-semibold text-slate-300">
-                  {transaction.initials}
-                </div>
-
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {transaction.name}
+        {isLoading ? (
+          <p className="py-10 text-center text-sm text-slate-400">Loading transactions…</p>
+        ) : transactions.length === 0 ? (
+          <div className="py-10 text-center text-sm text-slate-400">
+            <Clock3 size={22} className="mx-auto mb-3 text-slate-500" />
+            No wallet transactions yet.
+          </div>
+        ) : (
+          <div className="mt-5 divide-y divide-white/[0.06]">
+            {transactions.map((transaction) => {
+              const isCredit = transaction.type.toUpperCase() === 'CREDIT'
+              return (
+                <div key={transaction.id} className="flex items-center justify-between gap-3 py-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isCredit ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`}>
+                      {isCredit ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {transaction.description || transaction.type}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {transaction.type} · {formatDate(transaction.createdAt)}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Status: {transaction.status}
+                      </p>
+                    </div>
+                  </div>
+                  <p className={`shrink-0 text-sm font-semibold ${isCredit ? 'text-emerald-400' : 'text-rose-300'}`}>
+                    {isCredit ? '+' : '−'}{wallet
+                      ? formatMoney(transaction.amount, wallet.currency)
+                      : formatMoney(transaction.amount)}
                   </p>
-
-                  <p className="mt-1 text-xs text-slate-400">
-                    {transaction.category} · {transaction.date}
-                  </p>
                 </div>
-              </div>
-
-              <p
-                className={`shrink-0 text-sm font-semibold ${
-                  transaction.type === 'income'
-                    ? 'text-emerald-400'
-                    : 'text-white'
-                }`}
-              >
-                {transaction.amount}
-              </p>
-            </div>
-          ))}
-        </div>
+              )
+            })}
+          </div>
+        )}
       </section>
 
       <p className="pb-2 text-center text-xs text-slate-500">
         <MoreHorizontal className="mr-1 inline" size={14} />
-        PayFlow AI · Demo financial data
+        PayFlow AI · Wallet balance and transactions are live; chart is sample data.
       </p>
     </div>
   )
