@@ -5,6 +5,7 @@ import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
+import Wallets from './pages/Wallets'
 import DashboardLayout from './layout/DashboardLayout'
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
 
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/wallets" element={<Wallets />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
