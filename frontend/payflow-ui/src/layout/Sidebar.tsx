@@ -3,12 +3,7 @@ import {
   LayoutDashboard,
   Wallet,
   CreditCard,
-  ArrowLeftRight,
   History,
-  ShieldAlert,
-  BrainCircuit,
-  Settings,
-  Activity,
   X,
   Zap,
 } from 'lucide-react'
@@ -29,15 +24,7 @@ const navigationItems: NavigationItem[] = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Wallets', path: '/wallets', icon: Wallet },
   { label: 'Payments', path: '/payments', icon: CreditCard },
-  { label: 'Transfers', path: '/transfers', icon: ArrowLeftRight },
-  { label: 'History', path: '/transactions', icon: History },
-  { label: 'Risk Lens', path: '/risk', icon: ShieldAlert },
-  { label: 'Insights', path: '/insights', icon: BrainCircuit },
-]
-
-const managementItems: NavigationItem[] = [
-  { label: 'Settings', path: '/settings', icon: Settings },
-  { label: 'Monitoring', path: '/monitoring', icon: Activity },
+  { label: 'Transaction History', path: '/transactions', icon: History },
 ]
 
 function Sidebar({ isOpen = false, onClose }: SidebarProps) {
@@ -47,14 +34,6 @@ function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         ? 'border border-violet-500/20 bg-violet-500/15 text-violet-300'
         : 'text-slate-400 hover:bg-[#18233e] hover:text-white'
     }`
-
-  const renderItems = (items: NavigationItem[]) =>
-    items.map(({ label, path, icon: Icon }) => (
-      <NavLink key={path} to={path} end onClick={onClose} className={linkClass}>
-        <Icon size={19} />
-        <span>{label}</span>
-      </NavLink>
-    ))
 
   return (
     <>
@@ -74,11 +53,14 @@ function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         <nav className="flex-1 space-y-7 overflow-y-auto px-4 py-7">
           <div>
             <p className="mb-3 px-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
-            <div className="space-y-1">{renderItems(navigationItems)}</div>
-          </div>
-          <div>
-            <p className="mb-3 px-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Management</p>
-            <div className="space-y-1">{renderItems(managementItems)}</div>
+            <div className="space-y-1">
+              {navigationItems.map(({ label, path, icon: Icon }) => (
+                <NavLink key={path} to={path} end onClick={onClose} className={linkClass}>
+                  <Icon size={19} />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
           </div>
         </nav>
 
