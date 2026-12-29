@@ -7,12 +7,7 @@ const pageTitles: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/wallets': 'Wallets',
   '/payments': 'Payments',
-  '/transfers': 'Transfers',
   '/transactions': 'Transaction History',
-  '/risk': 'Risk Lens',
-  '/insights': 'AI Insights',
-  '/settings': 'Settings',
-  '/monitoring': 'Monitoring',
 }
 
 function DashboardLayout() {
