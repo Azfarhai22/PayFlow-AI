@@ -161,8 +161,8 @@ function Wallets() {
         </div>
       ) : wallet ? (
         <>
-          <section className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-2xl border border-violet-400/20 bg-gradient-to-br from-[#182044] to-[#101A33] p-6 lg:col-span-2">
+          <section className="grid gap-4">
+            <div className="rounded-2xl border border-violet-400/20 bg-gradient-to-br from-[#182044] to-[#101A33] p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-slate-300">Available wallet balance</p>
                 <div className="rounded-xl bg-violet-500/15 p-2.5 text-violet-300">
@@ -175,13 +175,6 @@ function Wallets() {
               <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-400">
                 <span>Currency: {wallet.currency}</span>
               </div>
-            </div>
-            <div className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-6">
-              <p className="text-sm text-slate-400">Wallet status</p>
-              <p className="mt-5 inline-flex items-center gap-2 text-lg font-semibold text-emerald-400">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                Active
-              </p>
             </div>
           </section>
 
