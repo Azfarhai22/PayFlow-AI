@@ -180,7 +180,6 @@ function Wallets() {
               </h2>
               <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-400">
                 <span>Currency: {wallet.currency}</span>
-                <span>Wallet ID: {wallet.walletId}</span>
               </div>
             </div>
             <div className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-6">
