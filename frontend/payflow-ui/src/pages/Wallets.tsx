@@ -47,12 +47,6 @@ function formatMoney(amount: number, currency = 'INR') {
   }).format(amount)
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('en-IN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
-}
 
 function getErrorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
@@ -188,7 +182,6 @@ function Wallets() {
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 Active
               </p>
-              <p className="mt-4 text-xs text-slate-500">Created {formatDate(wallet.createdAt)}</p>
             </div>
           </section>
 
