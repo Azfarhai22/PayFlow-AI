@@ -6,6 +6,7 @@ import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import Wallets from './pages/Wallets'
 import Payments from './pages/Payments'
+import TransactionHistory from './pages/TransactionHistory'
 import DashboardLayout from './layout/DashboardLayout'
 
 function App() {
@@ -20,6 +21,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/wallets" element={<Wallets />} />
           <Route path="/payments" element={<Payments />} />
+          <Route path="/transactions" element={<TransactionHistory />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
