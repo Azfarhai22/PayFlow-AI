@@ -1,6 +1,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { getAuthErrorMessage, registerUser } from '../services/authService'
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +24,7 @@ function Register() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [socialNotice, setSocialNotice] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [form, setForm] = useState({
     fullName: '',
@@ -38,7 +40,7 @@ function Register() {
     setSocialNotice('')
   }
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
     setSuccess(false)
@@ -69,8 +71,25 @@ function Register() {
       return
     }
 
-    // Demo only: no account is created or sent to the backend.
-    setSuccess(true)
+    setIsSubmitting(true)
+
+    try {
+      await registerUser({
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        password: form.password,
+      })
+      setSuccess(true)
+      setForm((previous) => ({
+        ...previous,
+        password: '',
+        confirmPassword: '',
+      }))
+    } catch (requestError) {
+      setError(getAuthErrorMessage(requestError))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleSocialSignup = (provider: string) => {
@@ -371,7 +390,7 @@ function Register() {
 
               {success && (
                 <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.08] p-2.5 text-xs leading-4 text-emerald-300">
-                  Demo validation successful! No account has been created yet.
+                  Your account has been created successfully. You can now log in.
                 </p>
               )}
 
@@ -384,9 +403,10 @@ function Register() {
               {/* Submit */}
               <button
                 type="submit"
-                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-blue-500 py-3 text-sm font-semibold shadow-lg shadow-violet-900/20 transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
+                disabled={isSubmitting}
+                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-blue-500 py-3 text-sm font-semibold shadow-lg shadow-violet-900/20 transition duration-300 hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Create Account
+                {isSubmitting ? 'Creating account...' : 'Create Account'}
                 <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </button>
             </form>
@@ -401,7 +421,7 @@ function Register() {
 
             {/* Compact demo note */}
             <p className="mt-3 text-center text-[9px] leading-4 text-slate-600">
-              Demo interface · Social and email authentication will be connected later.
+              Email registration is secured by PayFlow AI Identity Service. Social sign-in is not enabled yet.
             </p>
           </div>
 
