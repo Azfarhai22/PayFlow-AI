@@ -15,6 +15,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(WalletController.class)
 @Import(SecurityConfig.class)
+@TestPropertySource(properties = "payflow.demo-funding.enabled=true")
 class WalletControllerTest {
 
     private static final Long USER_ID = 101L;
@@ -150,6 +152,41 @@ class WalletControllerTest {
                         .param("amount", "100.00")
                         .header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void fundDemoWallet_creditsAuthenticatedUsersWalletIdempotently() throws Exception {
+        authenticate();
+        when(idempotencyService.generateRequestHash(
+                "DEMO_FUND", USER_ID, new BigDecimal("250.00"), "INR"))
+                .thenReturn("demo-fund-hash");
+        when(walletService.creditWallet(
+                USER_ID, new BigDecimal("250.00"), "Sandbox demo funding"))
+                .thenReturn(wallet());
+        executeIdempotencyOperation("DEMO-FUND-TEST-001");
+
+        mockMvc.perform(post("/api/v1/wallets/me/demo-funding")
+                        .param("amount", "250.00")
+                        .header("Idempotency-Key", "DEMO-FUND-TEST-001")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publicUserId").value(PUBLIC_USER_ID.toString()));
+
+        verify(walletService).creditWallet(
+                USER_ID, new BigDecimal("250.00"), "Sandbox demo funding");
+    }
+
+    @Test
+    void fundDemoWallet_amountAboveLimit_returnsBadRequest() throws Exception {
+        authenticate();
+
+        mockMvc.perform(post("/api/v1/wallets/me/demo-funding")
+                        .param("amount", "10000.01")
+                        .header("Idempotency-Key", "DEMO-FUND-TEST-002")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(walletService);
     }
 
     @Test
