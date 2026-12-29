@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CreditCard, RefreshCw, Wallet } from 'lucide-react'
 import {
+  addDemoWalletFunds,
   createPayment,
   getPayment,
   getUserPayments,
@@ -51,6 +52,8 @@ function statusClass(status: string) {
 
 function Payments() {
   const [amount, setAmount] = useState('')
+  const [demoAmount, setDemoAmount] = useState('500')
+  const [isFunding, setIsFunding] = useState(false)
   const [description, setDescription] = useState('Demo payment')
   const [method, setMethod] = useState<PaymentMethod>('UPI')
   const [payments, setPayments] = useState<Payment[]>([])
@@ -161,6 +164,28 @@ function Payments() {
     }
   }
 
+  const submitDemoFunding = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const numericAmount = Number(demoAmount)
+    if (!Number.isFinite(numericAmount) || numericAmount < 1 || numericAmount > 10000
+      || Math.round(numericAmount * 100) !== numericAmount * 100) {
+      setError('Enter a demo funding amount between ₹1 and ₹10,000 with up to 2 decimal places.')
+      return
+    }
+
+    setIsFunding(true)
+    setError('')
+    setNotice('')
+    try {
+      const wallet = await addDemoWalletFunds(numericAmount)
+      setNotice(`₹${numericAmount.toFixed(2)} demo funds added. New wallet balance: ${formatMoney(wallet.balance, wallet.currency)}.`)
+    } catch (fundingError) {
+      setError(errorMessage(fundingError))
+    } finally {
+      setIsFunding(false)
+    }
+  }
+
   const refreshPayment = async (reference: string) => {
     try {
       const updated = await getPayment(reference)
@@ -184,6 +209,33 @@ function Payments() {
 
       {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300"><AlertCircle size={18} className="mt-0.5 shrink-0" />{error}</div>}
       {notice && <div role="status" className="rounded-xl border border-violet-500/20 bg-violet-500/10 p-4 text-sm text-violet-200">{notice}</div>}
+
+      <form onSubmit={submitDemoFunding} className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-emerald-200">Add demo money</h2>
+            <p className="mt-1 text-xs text-slate-400">Sandbox wallet funding only · Maximum ₹10,000 per request</p>
+          </div>
+          <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">No real money</span>
+        </div>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <label className="sr-only" htmlFor="demo-funding-amount">Demo funding amount in INR</label>
+          <input
+            id="demo-funding-amount"
+            type="number"
+            min="1"
+            max="10000"
+            step="0.01"
+            required
+            value={demoAmount}
+            onChange={(event) => setDemoAmount(event.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0B1226] px-4 py-3 text-white outline-none transition focus:border-emerald-400"
+          />
+          <button type="submit" disabled={isFunding} className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">
+            {isFunding ? 'Adding demo funds…' : 'Add demo money'}
+          </button>
+        </div>
+      </form>
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <form onSubmit={submitPayment} className="rounded-2xl border border-white/[0.07] bg-[#101A33] p-5 sm:p-6">
