@@ -48,6 +48,15 @@ function formatMoney(amount: number, currency = 'INR') {
 }
 
 
+function formatDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}
+
 function getErrorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status
