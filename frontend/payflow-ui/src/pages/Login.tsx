@@ -1,6 +1,7 @@
 
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { getAuthErrorMessage, loginUser } from '../services/authService'
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,13 +19,15 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const navigate = useNavigate()
 
   const [form, setForm] = useState({
     email: '',
     password: '',
   })
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
     setSuccess(false)
@@ -39,8 +42,19 @@ function Login() {
       return
     }
 
-    // Demo only: JWT authentication will be integrated later.
-    setSuccess(true)
+    setIsSubmitting(true)
+
+    try {
+      await loginUser({
+        email: form.email.trim(),
+        password: form.password,
+      })
+      navigate('/dashboard', { replace: true })
+    } catch (requestError) {
+      setError(getAuthErrorMessage(requestError))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const inputClass =
@@ -272,9 +286,10 @@ function Login() {
               {/* Submit */}
               <button
                 type="submit"
-                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-blue-500 py-3.5 text-sm font-semibold shadow-lg shadow-violet-900/20 transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
+                disabled={isSubmitting}
+                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-blue-500 py-3.5 text-sm font-semibold shadow-lg shadow-violet-900/20 transition duration-300 hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Login to Account
+                {isSubmitting ? 'Signing in...' : 'Login to Account'}
                 <ArrowRight
                   size={17}
                   className="transition-transform group-hover:translate-x-1"
@@ -302,8 +317,8 @@ function Login() {
 
             <div className="mt-7 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-center">
               <p className="text-[11px] leading-5 text-slate-500">
-                Demo login interface. Real JWT authentication will be
-                integrated with the PayFlow AI Identity Service.
+                Secured by PayFlow AI Identity Service. Your session tokens
+                are kept for this browser session only.
               </p>
             </div>
           </div>
