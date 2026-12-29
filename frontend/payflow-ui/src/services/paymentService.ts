@@ -57,3 +57,23 @@ export async function verifyRazorpayPayment(
   )
   return response.data
 }
+
+export interface WalletFundingResponse {
+  walletId: number
+  publicUserId: string
+  balance: number
+  currency: string
+  createdAt: string
+}
+
+export async function addDemoWalletFunds(amount: number) {
+  const response = await apiClient.post<WalletFundingResponse>(
+    '/v1/wallets/me/demo-funding',
+    null,
+    {
+      params: { amount: amount.toFixed(2) },
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    },
+  )
+  return response.data
+}
