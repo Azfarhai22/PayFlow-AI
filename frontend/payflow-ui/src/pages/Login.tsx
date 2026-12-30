@@ -17,7 +17,11 @@ import {
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.search).get('session') === 'expired'
+      ? 'Your session has expired. Please log in again.'
+      : '',
+  )
   const [success, setSuccess] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
