@@ -6,7 +6,6 @@ import {
   ChevronDown,
   Search,
   CircleHelp,
-  UserRound,
   Settings,
   LogOut,
 } from 'lucide-react'
