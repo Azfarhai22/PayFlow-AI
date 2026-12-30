@@ -65,10 +65,10 @@ function Payments() {
   const [notice, setNotice] = useState('')
 
   const loadPayments = useCallback(async () => {
-    setIsLoading(true)
-    setError('')
     try {
-      setPayments(await getUserPayments())
+      const loadedPayments = await getUserPayments()
+      setError('')
+      setPayments(loadedPayments)
     } catch (requestError) {
       setError(errorMessage(requestError))
     } finally {
