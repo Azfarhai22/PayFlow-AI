@@ -104,7 +104,7 @@ function Register() {
     'w-full rounded-xl border border-white/[0.09] bg-[#090E1D]/80 py-2.5 pl-10 pr-10 text-sm text-white outline-none transition duration-300 placeholder:text-slate-600 focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10'
 
   return (
-    <main className="relative flex min-h-[100svh] max-lg:h-[100svh] overflow-x-hidden overflow-y-auto bg-[#060913] text-white">
+    <main className="relative flex min-h-screen overflow-x-hidden bg-[#060913] text-white">
 
       {/* Background effects */}
       <div className="pointer-events-none absolute -left-40 top-0 h-[450px] w-[450px] rounded-full bg-violet-600/10 blur-[140px]" />
@@ -119,7 +119,7 @@ function Register() {
         Back to home
       </Link>
 
-      <div className="relative z-10 mx-auto grid min-h-[100svh] w-full max-w-7xl items-center gap-6 px-5 pb-5 pt-14 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-5">
+      <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-7xl items-center gap-6 px-5 pb-5 pt-14 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-5">
 
         {/* LEFT SIDE */}
         <section className="hidden lg:block">
