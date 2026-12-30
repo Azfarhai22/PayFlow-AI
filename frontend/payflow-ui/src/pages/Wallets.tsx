@@ -119,7 +119,11 @@ function Wallets() {
   }, [])
 
   useEffect(() => {
-    void loadWallet(0)
+    const timer = window.setTimeout(() => {
+      void loadWallet(0)
+    }, 0)
+
+    return () => window.clearTimeout(timer)
   }, [loadWallet])
 
   const createWallet = async () => {
