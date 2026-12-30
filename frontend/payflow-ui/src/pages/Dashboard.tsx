@@ -89,14 +89,13 @@ function Dashboard() {
   const [walletMissing, setWalletMissing] = useState(false)
 
   const loadDashboard = useCallback(async () => {
-    setIsLoading(true)
-    setError('')
-    setWalletMissing(false)
-
     const [walletResult, transactionsResult] = await Promise.allSettled([
       apiClient.get<WalletData>('/v1/wallets/me'),
       apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=0&size=5'),
     ])
+
+    setError('')
+    setWalletMissing(false)
 
     if (walletResult.status === 'fulfilled') {
       setWallet(walletResult.value.data)
