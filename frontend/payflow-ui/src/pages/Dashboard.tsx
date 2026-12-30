@@ -129,7 +129,11 @@ function Dashboard() {
   }, [])
 
   useEffect(() => {
-    void loadDashboard()
+    const timer = window.setTimeout(() => {
+      void loadDashboard()
+    }, 0)
+
+    return () => window.clearTimeout(timer)
   }, [loadDashboard])
 
   const today = new Intl.DateTimeFormat('en-IN', {
