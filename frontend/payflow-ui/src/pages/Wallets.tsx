@@ -81,14 +81,13 @@ function Wallets() {
   const [totalElements, setTotalElements] = useState(0)
 
   const loadWallet = useCallback(async (page = 0) => {
-    setIsLoading(true)
-    setError('')
-    setWalletMissing(false)
-
     const [walletResult, transactionsResult] = await Promise.allSettled([
       apiClient.get<WalletData>('/v1/wallets/me'),
       apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=' + page + '&size=10'),
     ])
+
+    setError('')
+    setWalletMissing(false)
 
     if (walletResult.status === 'fulfilled') {
       setWallet(walletResult.value.data)
