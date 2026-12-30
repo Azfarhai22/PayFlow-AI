@@ -101,7 +101,7 @@ function Register() {
   }
 
   const inputClass =
-    'w-full rounded-xl border border-white/[0.09] bg-[#090E1D]/80 py-2.5 pl-10 pr-10 text-sm text-white outline-none transition duration-300 placeholder:text-slate-600 focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10'
+    'w-full rounded-xl border border-white/[0.09] bg-[#090E1D]/80 py-2 pl-10 pr-10 text-sm text-white outline-none transition duration-300 placeholder:text-slate-600 focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10'
 
   return (
     <main className="relative flex min-h-screen overflow-x-hidden bg-[#060913] text-white">
@@ -197,7 +197,7 @@ function Register() {
         <section className="mx-auto w-full max-w-md">
 
           {/* Mobile brand */}
-          <div className="mb-5 text-center lg:hidden">
+          <div className="hidden">
             <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-400">
               <ShieldCheck size={23} />
             </div>
@@ -206,10 +206,10 @@ function Register() {
             </h2>
           </div>
 
-          <div className="rounded-[26px] border border-white/[0.09] bg-gradient-to-b from-[#11182B]/95 to-[#0A1020]/95 p-4 shadow-[0_25px_100px_rgba(0,0,0,0.4)] backdrop-blur-2xl sm:p-5">
+          <div className="rounded-[26px] border border-white/[0.09] bg-gradient-to-b from-[#11182B]/95 to-[#0A1020]/95 p-3 shadow-[0_25px_100px_rgba(0,0,0,0.4)] backdrop-blur-2xl sm:p-5">
 
             {/* Heading */}
-            <div className="mb-3">
+            <div className="mb-2">
               <div className="mb-3 hidden h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 lg:flex">
                 <ShieldCheck size={19} />
               </div>
@@ -229,7 +229,7 @@ function Register() {
             </div>
 
             {/* Social signup */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="hidden grid-cols-2 gap-2.5 sm:grid">
               <button
                 type="button"
                 onClick={() => handleSocialSignup('Google')}
@@ -255,7 +255,7 @@ function Register() {
             </div>
 
             {/* Divider */}
-            <div className="my-2.5 flex items-center gap-3">
+            <div className="my-2 hidden items-center gap-3 sm:flex">
               <div className="h-px flex-1 bg-white/[0.09]" />
               <span className="text-[9px] font-medium uppercase tracking-widest text-slate-500">
                 Or sign up with email
@@ -264,7 +264,7 @@ function Register() {
             </div>
 
             {/* Registration form */}
-            <form onSubmit={handleSubmit} className="space-y-2.5">
+            <form onSubmit={handleSubmit} className="space-y-1.5">
 
               {/* Full name */}
               <div>
@@ -412,7 +412,7 @@ function Register() {
             </form>
 
             {/* Login link */}
-            <p className="mt-3 text-center text-xs text-slate-400">
+            <p className="mt-2 text-center text-xs text-slate-400">
               Already have an account?{' '}
               <Link to="/login" className="font-semibold text-violet-400 transition hover:text-violet-300">
                 Login
@@ -420,12 +420,12 @@ function Register() {
             </p>
 
             {/* Compact demo note */}
-            <p className="mt-2 text-center text-[9px] leading-4 text-slate-600">
+            <p className="mt-1 text-center text-[9px] leading-3 text-slate-600">
               Email registration is secured by PayFlow AI Identity Service. Social sign-in is not enabled yet.
             </p>
           </div>
 
-          <p className="mt-2 text-center text-[10px] text-slate-600">
+          <p className="mt-1 text-center text-[10px] text-slate-600">
             © 2026 PayFlow AI · Educational fintech demonstration
           </p>
         </section>
