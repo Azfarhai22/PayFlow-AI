@@ -254,7 +254,7 @@ function Payments() {
 
           <fieldset className="mt-5">
             <legend className="text-sm font-medium text-slate-300">Payment method</legend>
-            <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button type="button" onClick={() => setMethod('UPI')} className={`rounded-xl border p-4 text-left transition ${method === 'UPI' ? 'border-violet-400 bg-violet-500/10' : 'border-white/10 bg-[#0B1226] hover:border-white/20'}`}>
                 <ArrowDownLeft size={19} className="mb-3 text-violet-300" /><span className="block text-sm font-semibold">Razorpay Checkout</span><span className="mt-1 block text-xs text-slate-400">UPI · Cards · Netbanking*</span>
               </button>
@@ -279,14 +279,14 @@ function Payments() {
           {isLoading ? <p className="py-12 text-center text-sm text-slate-400">Loading payment history…</p> : payments.length === 0 ? <p className="py-12 text-center text-sm text-slate-400">No payments found.</p> : (
             <div className="mt-4 divide-y divide-white/[0.06]">
               {payments.map((payment) => (
-                <div key={payment.paymentReference} className="flex items-center justify-between gap-3 py-4">
+                <div key={payment.paymentReference} className="flex min-w-0 flex-col items-start gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${payment.paymentMethod === 'WALLET' ? 'bg-violet-500/10 text-violet-300' : 'bg-blue-500/10 text-blue-300'}`}>
                       {payment.paymentMethod === 'WALLET' ? <Wallet size={18} /> : <ArrowUpRight size={18} />}
                     </div>
                     <div className="min-w-0"><p className="truncate text-sm font-medium">{payment.description || payment.paymentMethod}</p><p className="mt-1 truncate text-[11px] text-slate-500">{payment.paymentReference}</p><p className="mt-1 text-xs text-slate-400">{payment.paymentMethod} · {formatDate(payment.createdAt)}</p></div>
                   </div>
-                  <div className="shrink-0 text-right"><p className="text-sm font-semibold">{formatMoney(payment.amount, payment.currency)}</p><span className={`mt-1 inline-block rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(payment.status)}`}>{payment.status.replaceAll('_', ' ')}</span>{payment.status === 'PROCESSING' && <button type="button" onClick={() => void refreshPayment(payment.paymentReference)} className="mt-2 block text-xs text-violet-300 hover:text-violet-200">Refresh status</button>}</div>
+                  <div className="w-full min-w-0 text-left sm:w-auto sm:shrink-0 sm:text-right"><p className="text-sm font-semibold">{formatMoney(payment.amount, payment.currency)}</p><span className={`mt-1 inline-block max-w-full whitespace-normal break-words rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(payment.status)}`}>{payment.status.replaceAll('_', ' ')}</span>{payment.status === 'PROCESSING' && <button type="button" onClick={() => void refreshPayment(payment.paymentReference)} className="mt-2 block text-xs text-violet-300 hover:text-violet-200">Refresh status</button>}</div>
                 </div>
               ))}
             </div>
