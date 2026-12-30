@@ -85,29 +85,38 @@ function Wallets() {
     setError('')
     setWalletMissing(false)
 
-    try {
-      const [walletResponse, transactionsResponse] = await Promise.all([
-        apiClient.get<WalletData>('/v1/wallets/me'),
-        apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=' + page + '&size=10'),
-      ])
-      setWallet(walletResponse.data)
-      setTransactions(transactionsResponse.data.content ?? [])
-      setCurrentPage(transactionsResponse.data.number ?? page)
-      setTotalPages(transactionsResponse.data.totalPages ?? 0)
-      setTotalElements(transactionsResponse.data.totalElements ?? 0)
-    } catch (requestError) {
+    const [walletResult, transactionsResult] = await Promise.allSettled([
+      apiClient.get<WalletData>('/v1/wallets/me'),
+      apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=' + page + '&size=10'),
+    ])
+
+    if (walletResult.status === 'fulfilled') {
+      setWallet(walletResult.value.data)
+    } else {
       setWallet(null)
-      setTransactions([])
-      setTotalPages(0)
-      setTotalElements(0)
-      if (axios.isAxiosError(requestError) && requestError.response?.status === 404) {
+      if (axios.isAxiosError(walletResult.reason) && walletResult.reason.response?.status === 404) {
         setWalletMissing(true)
       } else {
-        setError(getErrorMessage(requestError))
+        setError(getErrorMessage(walletResult.reason))
       }
-    } finally {
-      setIsLoading(false)
     }
+
+    if (transactionsResult.status === 'fulfilled') {
+      setTransactions(transactionsResult.value.data.content ?? [])
+      setCurrentPage(transactionsResult.value.data.number ?? page)
+      setTotalPages(transactionsResult.value.data.totalPages ?? 0)
+      setTotalElements(transactionsResult.value.data.totalElements ?? 0)
+    } else {
+      setTransactions([])
+      setCurrentPage(0)
+      setTotalPages(0)
+      setTotalElements(0)
+      if (!(axios.isAxiosError(transactionsResult.reason) && transactionsResult.reason.response?.status === 404)) {
+        setError((current) => current || getErrorMessage(transactionsResult.reason))
+      }
+    }
+
+    setIsLoading(false)
   }, [])
 
   useEffect(() => {
