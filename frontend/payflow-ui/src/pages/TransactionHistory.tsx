@@ -87,7 +87,11 @@ export default function TransactionHistory() {
   }, [])
 
   useEffect(() => {
-    void loadHistory()
+    const timer = window.setTimeout(() => {
+      void loadHistory()
+    }, 0)
+
+    return () => window.clearTimeout(timer)
   }, [loadHistory])
 
   const activities = useMemo<ActivityItem[]>(() => {
