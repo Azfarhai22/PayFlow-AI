@@ -22,6 +22,8 @@ interface TransactionPage {
   size: number
 }
 
+type HistoryFilter = 'ALL' | 'WALLET' | 'PAYMENT'
+
 type ActivityItem =
   | { source: 'wallet'; id: string; date: string; amount: number; currency: string; title: string; subtitle: string; status: string; direction: 'credit' | 'debit' }
   | { source: 'payment'; id: string; date: string; amount: number; currency: string; title: string; subtitle: string; status: string; direction: 'payment' }
@@ -56,6 +58,7 @@ export default function TransactionHistory() {
   const [payments, setPayments] = useState<Payment[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [filter, setFilter] = useState<HistoryFilter>('ALL')
 
   const loadHistory = useCallback(async () => {
     setIsLoading(true)
@@ -114,6 +117,10 @@ export default function TransactionHistory() {
     return [...walletItems, ...paymentItems].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   }, [walletTransactions, payments])
 
+  const visibleActivities = activities.filter((item) =>
+    filter === 'ALL' || (filter === 'WALLET' ? item.source === 'wallet' : item.source === 'payment'),
+  )
+
   return (
     <div className="mx-auto max-w-[1500px] space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -140,11 +147,11 @@ export default function TransactionHistory() {
 
         {isLoading ? (
           <p className="py-14 text-center text-sm text-slate-400">Loading transaction history…</p>
-        ) : activities.length === 0 ? (
-          <div className="py-14 text-center text-sm text-slate-400">No transaction or payment records found.</div>
+         ) : visibleActivities.length === 0 ? (
+          <div className="py-14 text-center text-sm text-slate-400">No records found for this filter.</div>
         ) : (
           <div className="divide-y divide-white/[0.06]">
-            {activities.map((item) => (
+            {visibleActivities.map((item) => (
               <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.direction === 'credit' ? 'bg-emerald-500/10 text-emerald-400' : item.direction === 'debit' ? 'bg-rose-500/10 text-rose-400' : 'bg-violet-500/10 text-violet-300'}`}>
@@ -156,7 +163,7 @@ export default function TransactionHistory() {
                     <p className="mt-1 text-xs text-slate-500">{formatDate(item.date)}</p>
                   </div>
                 </div>
-                <div className="ml-13 shrink-0 text-right sm:ml-0">
+                <div className="w-full shrink-0 pl-[52px] text-left sm:w-auto sm:pl-0 sm:text-right">
                   <p className="text-sm font-semibold text-white">{formatMoney(item.amount, item.currency)}</p>
                   <span className={`mt-1 inline-block rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(item.status)}`}>{item.status.replaceAll('_', ' ')}</span>
                 </div>
