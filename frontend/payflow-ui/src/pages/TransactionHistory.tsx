@@ -61,13 +61,12 @@ export default function TransactionHistory() {
   const [filter, setFilter] = useState<HistoryFilter>('ALL')
 
   const loadHistory = useCallback(async () => {
-    setIsLoading(true)
-    setError('')
     const [walletResult, paymentResult] = await Promise.allSettled([
       apiClient.get<TransactionPage>('/v1/wallets/me/transactions?page=0&size=100'),
       getUserPayments(),
     ])
 
+    setError('')
     const failures: string[] = []
     if (walletResult.status === 'fulfilled') {
       setWalletTransactions(walletResult.value.data.content ?? [])
