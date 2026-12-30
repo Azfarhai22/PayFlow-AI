@@ -141,8 +141,20 @@ export default function TransactionHistory() {
       {error && <div role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300">{error}</div>}
 
       <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101A33]">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4 sm:px-6">
-          <div><h2 className="font-semibold">All activity</h2><p className="mt-1 text-xs text-slate-400">{activities.length} records loaded · newest first</p></div>
+        <div className="flex flex-col gap-4 border-b border-white/[0.06] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div><h2 className="font-semibold">All activity</h2><p className="mt-1 text-xs text-slate-400">{visibleActivities.length} records shown · newest first</p></div>
+          <div className="flex flex-wrap gap-2" aria-label="Filter transaction history">
+            {([
+              ['ALL', 'All activity'],
+              ['WALLET', 'Wallet ledger'],
+              ['PAYMENT', 'Payments'],
+            ] as const).map(([value, label]) => (
+              <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value}
+                className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${filter === value ? 'border-violet-400/40 bg-violet-500/15 text-violet-200' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}>
+                {label} ({value === 'ALL' ? activities.length : value === 'WALLET' ? walletTransactions.length : payments.length})
+              </button>
+            ))}
+          </div>
         </div>
 
         {isLoading ? (
