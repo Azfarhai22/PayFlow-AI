@@ -43,7 +43,7 @@ function Sidebar({ isOpen = false, onClose }: SidebarProps) {
 
       <aside className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-col border-r border-[#1D2A4D] bg-[#0B1226] transition-transform duration-300 lg:fixed lg:top-0 lg:h-screen lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex h-20 shrink-0 items-center justify-between border-b border-[#1D2A4D] px-6">
-          <NavLink to="/" className="flex items-center gap-3">
+          <NavLink to="/dashboard" className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-400" />
             <span className="text-lg font-bold text-white">PayFlow <span className="text-violet-400">AI</span></span>
           </NavLink>
