@@ -77,7 +77,11 @@ function Payments() {
   }, [])
 
   useEffect(() => {
-    void loadPayments()
+    const timer = window.setTimeout(() => {
+      void loadPayments()
+    }, 0)
+
+    return () => window.clearTimeout(timer)
   }, [loadPayments])
 
   const openRazorpayCheckout = async (payment: Payment) => {
