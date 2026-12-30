@@ -65,7 +65,7 @@ function Login() {
     'w-full rounded-xl border border-white/[0.09] bg-[#090E1D]/80 py-3.5 pl-12 pr-12 text-sm text-white outline-none transition duration-300 placeholder:text-slate-600 focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10'
 
   return (
-    <main className="relative flex min-h-screen overflow-hidden bg-[#060913] text-white">
+    <main className="relative flex min-h-[100svh] overflow-hidden bg-[#060913] text-white">
 
       {/* Background effects */}
       <div className="pointer-events-none absolute -left-40 top-0 h-[450px] w-[450px] rounded-full bg-violet-600/10 blur-[140px]" />
@@ -80,11 +80,11 @@ function Login() {
         Back to home
       </Link>
 
-      <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-7xl items-center gap-12 px-5 pb-12 pt-24 lg:grid-cols-2 lg:gap-20 lg:px-12 lg:py-16">
+      <div className="relative z-10 mx-auto grid min-h-[100svh] w-full max-w-7xl items-center gap-8 px-5 pb-10 pt-20 lg:grid-cols-2 lg:gap-12 lg:px-10 lg:py-7">
 
         {/* Left section */}
         <section className="hidden lg:block">
-          <div className="mb-10 inline-flex items-center gap-2 rounded-full border border-violet-400/20 bg-violet-500/[0.08] px-4 py-2 text-xs font-medium text-violet-300">
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-violet-400/20 bg-violet-500/[0.08] px-4 py-2 text-xs font-medium text-violet-300">
             <Sparkles size={14} />
             Intelligent Finance Management
           </div>
@@ -97,14 +97,14 @@ function Login() {
             </span>
           </h1>
 
-          <p className="mt-7 max-w-lg text-base leading-8 text-slate-400">
+          <p className="mt-5 max-w-lg text-sm leading-7 text-slate-400">
             Take control of your money with intelligent insights,
             secure transactions and a financial experience designed
             around you.
           </p>
 
           {/* Feature cards */}
-          <div className="mt-12 space-y-4">
+          <div className="mt-8 space-y-3">
             <div className="flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
                 <Fingerprint size={21} />
@@ -130,7 +130,7 @@ function Login() {
             </div>
           </div>
 
-          <div className="mt-12 flex items-center gap-3 text-xs text-slate-500">
+          <div className="mt-8 flex items-center gap-3 text-xs text-slate-500">
             <ShieldCheck size={16} className="text-emerald-400" />
             Built with security-focused architecture
           </div>
@@ -140,7 +140,7 @@ function Login() {
         <section className="mx-auto w-full max-w-md">
 
           {/* Mobile brand */}
-          <div className="mb-8 text-center lg:hidden">
+          <div className="mb-5 text-center lg:hidden">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-400 shadow-lg shadow-violet-900/30">
               <ShieldCheck size={25} />
             </div>
@@ -149,10 +149,10 @@ function Login() {
             </h2>
           </div>
 
-          <div className="rounded-[28px] border border-white/[0.09] bg-gradient-to-b from-[#11182B]/95 to-[#0A1020]/95 p-6 shadow-[0_25px_100px_rgba(0,0,0,0.4)] backdrop-blur-2xl sm:p-9">
+          <div className="rounded-[28px] border border-white/[0.09] bg-gradient-to-b from-[#11182B]/95 to-[#0A1020]/95 p-5 shadow-[0_25px_100px_rgba(0,0,0,0.4)] backdrop-blur-2xl sm:p-7">
 
-            <div className="mb-8">
-              <div className="mb-6 hidden h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 lg:flex">
+            <div className="mb-5">
+              <div className="mb-4 hidden h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 lg:flex">
                 <ShieldCheck size={22} />
               </div>
 
@@ -170,7 +170,7 @@ function Login() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-4">
 
               {/* Email */}
               <div>
@@ -301,7 +301,7 @@ function Login() {
               </button>
             </form>
 
-            <div className="my-7 flex items-center gap-4">
+            <div className="my-5 flex items-center gap-4">
               <div className="h-px flex-1 bg-white/[0.08]" />
               <span className="text-[10px] uppercase tracking-widest text-slate-600">
                 New to PayFlow?
@@ -319,7 +319,7 @@ function Login() {
               </Link>
             </p>
 
-            <div className="mt-7 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-center">
+            <div className="mt-5 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 text-center">
               <p className="text-[11px] leading-5 text-slate-500">
                 Secured by PayFlow AI Identity Service. Your session tokens
                 are kept for this browser session only.
@@ -327,7 +327,7 @@ function Login() {
             </div>
           </div>
 
-          <p className="mt-6 text-center text-[11px] text-slate-600">
+          <p className="mt-4 text-center text-[11px] text-slate-600">
             © 2026 PayFlow AI · Educational fintech demonstration
           </p>
         </section>
