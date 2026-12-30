@@ -1,6 +1,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { getAuthErrorMessage, registerUser } from '../services/authService'
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +24,7 @@ function Register() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [socialNotice, setSocialNotice] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [form, setForm] = useState({
     fullName: '',
@@ -38,7 +40,7 @@ function Register() {
     setSocialNotice('')
   }
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
     setSuccess(false)
@@ -69,8 +71,25 @@ function Register() {
       return
     }
 
-    // Demo only: no account is created or sent to the backend.
-    setSuccess(true)
+    setIsSubmitting(true)
+
+    try {
+      await registerUser({
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        password: form.password,
+      })
+      setSuccess(true)
+      setForm((previous) => ({
+        ...previous,
+        password: '',
+        confirmPassword: '',
+      }))
+    } catch (requestError) {
+      setError(getAuthErrorMessage(requestError))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleSocialSignup = (provider: string) => {
@@ -82,10 +101,10 @@ function Register() {
   }
 
   const inputClass =
-    'w-full rounded-xl border border-white/[0.09] bg-[#090E1D]/80 py-2.5 pl-10 pr-10 text-sm text-white outline-none transition duration-300 placeholder:text-slate-600 focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10'
+    'w-full rounded-xl border border-white/[0.09] bg-[#090E1D]/80 py-2 pl-10 pr-10 text-sm text-white outline-none transition duration-300 placeholder:text-slate-600 focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10'
 
   return (
-    <main className="relative flex min-h-screen overflow-hidden bg-[#060913] text-white">
+    <main className="relative flex min-h-screen overflow-x-hidden bg-[#060913] text-white">
 
       {/* Background effects */}
       <div className="pointer-events-none absolute -left-40 top-0 h-[450px] w-[450px] rounded-full bg-violet-600/10 blur-[140px]" />
@@ -100,11 +119,11 @@ function Register() {
         Back to home
       </Link>
 
-      <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-7xl items-center gap-8 px-5 pb-5 pt-16 lg:grid-cols-2 lg:gap-14 lg:px-12 lg:py-12">
+      <div className="relative z-10 mx-auto grid min-h-0 w-full max-w-7xl items-start gap-3 px-5 pb-3 pt-16 lg:min-h-screen lg:grid-cols-2 lg:items-center lg:gap-10 lg:px-10 lg:py-5">
 
         {/* LEFT SIDE */}
         <section className="hidden lg:block">
-          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-violet-400/20 bg-violet-500/[0.08] px-4 py-2 text-xs font-medium text-violet-300">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-violet-400/20 bg-violet-500/[0.08] px-4 py-2 text-xs font-medium text-violet-300">
             <Sparkles size={14} />
             Start Your Financial Journey
           </div>
@@ -117,14 +136,14 @@ function Register() {
             </span>
           </h1>
 
-          <p className="mt-5 max-w-lg text-base leading-8 text-slate-400">
+          <p className="mt-4 max-w-lg text-sm leading-7 text-slate-400">
             Take control of your financial world with intelligent
             insights, secure payments and a smarter way to manage
             your money.
           </p>
 
           {/* Feature cards */}
-          <div className="mt-8 space-y-3">
+          <div className="mt-6 space-y-2.5">
             <div className="flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
                 <Fingerprint size={20} />
@@ -168,7 +187,7 @@ function Register() {
             </div>
           </div>
 
-          <div className="mt-8 flex items-center gap-3 text-xs text-slate-500">
+          <div className="mt-6 flex items-center gap-3 text-xs text-slate-500">
             <ShieldCheck size={16} className="text-emerald-400" />
             Built with security-focused architecture
           </div>
@@ -178,7 +197,7 @@ function Register() {
         <section className="mx-auto w-full max-w-md">
 
           {/* Mobile brand */}
-          <div className="mb-5 text-center lg:hidden">
+          <div className="mb-2 text-center lg:hidden">
             <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-400">
               <ShieldCheck size={23} />
             </div>
@@ -187,10 +206,10 @@ function Register() {
             </h2>
           </div>
 
-          <div className="rounded-[26px] border border-white/[0.09] bg-gradient-to-b from-[#11182B]/95 to-[#0A1020]/95 p-5 shadow-[0_25px_100px_rgba(0,0,0,0.4)] backdrop-blur-2xl sm:p-6">
+          <div className="rounded-[26px] border border-white/[0.09] bg-gradient-to-b from-[#11182B]/95 to-[#0A1020]/95 p-3 shadow-[0_25px_100px_rgba(0,0,0,0.4)] backdrop-blur-2xl sm:p-5">
 
             {/* Heading */}
-            <div className="mb-4">
+            <div className="mb-2">
               <div className="mb-3 hidden h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 lg:flex">
                 <ShieldCheck size={19} />
               </div>
@@ -210,7 +229,7 @@ function Register() {
             </div>
 
             {/* Social signup */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handleSocialSignup('Google')}
@@ -236,7 +255,7 @@ function Register() {
             </div>
 
             {/* Divider */}
-            <div className="my-3.5 flex items-center gap-3">
+            <div className="my-2 flex items-center gap-3">
               <div className="h-px flex-1 bg-white/[0.09]" />
               <span className="text-[9px] font-medium uppercase tracking-widest text-slate-500">
                 Or sign up with email
@@ -245,7 +264,7 @@ function Register() {
             </div>
 
             {/* Registration form */}
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} className="space-y-1.5">
 
               {/* Full name */}
               <div>
@@ -371,7 +390,7 @@ function Register() {
 
               {success && (
                 <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.08] p-2.5 text-xs leading-4 text-emerald-300">
-                  Demo validation successful! No account has been created yet.
+                  Your account has been created successfully. You can now log in.
                 </p>
               )}
 
@@ -384,15 +403,16 @@ function Register() {
               {/* Submit */}
               <button
                 type="submit"
-                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-blue-500 py-3 text-sm font-semibold shadow-lg shadow-violet-900/20 transition duration-300 hover:-translate-y-0.5 hover:brightness-110"
+                disabled={isSubmitting}
+                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-blue-500 py-3 text-sm font-semibold shadow-lg shadow-violet-900/20 transition duration-300 hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Create Account
+                {isSubmitting ? 'Creating account...' : 'Create Account'}
                 <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </button>
             </form>
 
             {/* Login link */}
-            <p className="mt-4 text-center text-xs text-slate-400">
+            <p className="mt-2 text-center text-xs text-slate-400">
               Already have an account?{' '}
               <Link to="/login" className="font-semibold text-violet-400 transition hover:text-violet-300">
                 Login
@@ -400,12 +420,12 @@ function Register() {
             </p>
 
             {/* Compact demo note */}
-            <p className="mt-3 text-center text-[9px] leading-4 text-slate-600">
-              Demo interface · Social and email authentication will be connected later.
+            <p className="mt-1 text-center text-[9px] leading-3 text-slate-600">
+              Email registration is secured by PayFlow AI Identity Service. Social sign-in is not enabled yet.
             </p>
           </div>
 
-          <p className="mt-3 text-center text-[10px] text-slate-600">
+          <p className="mt-1 text-center text-[10px] text-slate-600">
             © 2026 PayFlow AI · Educational fintech demonstration
           </p>
         </section>

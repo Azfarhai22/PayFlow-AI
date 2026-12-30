@@ -16,6 +16,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -30,11 +33,14 @@ public class WalletController {
 
     private final WalletService walletService;
     private final IdempotencyService idempotencyService;
+    private final boolean demoFundingEnabled;
 
     public WalletController(WalletService walletService,
-                            IdempotencyService idempotencyService) {
+                            IdempotencyService idempotencyService,
+                            @Value("${payflow.demo-funding.enabled:false}") boolean demoFundingEnabled) {
         this.walletService = walletService;
         this.idempotencyService = idempotencyService;
+        this.demoFundingEnabled = demoFundingEnabled;
     }
 
     @PostMapping("/me")
@@ -74,6 +80,40 @@ public class WalletController {
                 idempotencyKey,
                 requestHash,
                 () -> mapToResponse(walletService.creditWallet(userId, amount), publicUserId),
+                WalletResponse.class);
+    }
+
+    @PostMapping("/me/demo-funding")
+    public WalletResponse fundDemoWallet(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @RequestParam
+            @DecimalMin(value = "1.00", message = "Demo funding amount must be at least 1 INR")
+            @jakarta.validation.constraints.DecimalMax(value = "10000.00",
+                    message = "Demo funding amount cannot exceed 10000 INR")
+            @Digits(integer = 5, fraction = 2,
+                    message = "Amount can have maximum 2 decimal places")
+            BigDecimal amount,
+            @RequestHeader("Idempotency-Key")
+            @NotBlank(message = "Idempotency-Key is required")
+            @Size(max = 255, message = "Idempotency-Key cannot exceed 255 characters")
+            String idempotencyKey) {
+        if (!demoFundingEnabled) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        Long userId = authenticatedUser.userId();
+        UUID publicUserId = authenticatedUser.publicUserId();
+        String requestHash = idempotencyService.generateRequestHash(
+                "DEMO_FUND", userId, amount, "INR");
+
+        return idempotencyService.executeIdempotently(
+                userId,
+                idempotencyKey,
+                requestHash,
+                () -> mapToResponse(
+                        walletService.creditWallet(
+                                userId, amount, "Sandbox demo funding"),
+                        publicUserId),
                 WalletResponse.class);
     }
 
