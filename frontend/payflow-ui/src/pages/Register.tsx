@@ -119,7 +119,7 @@ function Register() {
         Back to home
       </Link>
 
-      <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-7xl items-center gap-6 px-5 pb-5 pt-14 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-5">
+      <div className="relative z-10 mx-auto grid min-h-0 w-full max-w-7xl items-start gap-3 px-5 pb-3 pt-16 lg:min-h-screen lg:grid-cols-2 lg:items-center lg:gap-10 lg:px-10 lg:py-5">
 
         {/* LEFT SIDE */}
         <section className="hidden lg:block">
@@ -197,7 +197,7 @@ function Register() {
         <section className="mx-auto w-full max-w-md">
 
           {/* Mobile brand */}
-          <div className="hidden">
+          <div className="mb-2 text-center lg:hidden">
             <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-400">
               <ShieldCheck size={23} />
             </div>
@@ -229,7 +229,7 @@ function Register() {
             </div>
 
             {/* Social signup */}
-            <div className="hidden grid-cols-2 gap-2.5 sm:grid">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handleSocialSignup('Google')}
@@ -255,7 +255,7 @@ function Register() {
             </div>
 
             {/* Divider */}
-            <div className="my-2 hidden items-center gap-3 sm:flex">
+            <div className="my-2 flex items-center gap-3">
               <div className="h-px flex-1 bg-white/[0.09]" />
               <span className="text-[9px] font-medium uppercase tracking-widest text-slate-500">
                 Or sign up with email
