@@ -8,6 +8,7 @@ const pageTitles: Record<string, string> = {
   '/wallets': 'Wallets',
   '/payments': 'Payments',
   '/transactions': 'Transaction History',
+  '/settings': 'Settings',
 }
 
 function DashboardLayout() {
