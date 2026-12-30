@@ -65,7 +65,7 @@ function Login() {
     'w-full rounded-xl border border-white/[0.09] bg-[#090E1D]/80 py-3.5 pl-12 pr-12 text-sm text-white outline-none transition duration-300 placeholder:text-slate-600 focus:border-violet-500/70 focus:ring-4 focus:ring-violet-500/10'
 
   return (
-    <main className="relative flex min-h-[100svh] overflow-x-clip bg-[#060913] text-white">
+    <main className="relative flex min-h-[100svh] overflow-x-hidden overflow-y-auto bg-[#060913] text-white">
 
       {/* Background effects */}
       <div className="pointer-events-none absolute -left-40 top-0 h-[450px] w-[450px] rounded-full bg-violet-600/10 blur-[140px]" />
