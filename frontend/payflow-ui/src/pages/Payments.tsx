@@ -63,6 +63,10 @@ function Payments() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [upiPaymentToMonitor, setUpiPaymentToMonitor] = useState<{
+    reference: string
+    startedAt: number
+  } | null>(null)
 
   const loadPayments = useCallback(async () => {
     try {
@@ -83,6 +87,60 @@ function Payments() {
 
     return () => window.clearTimeout(timer)
   }, [loadPayments])
+
+  useEffect(() => {
+    if (!upiPaymentToMonitor) return
+
+    let stopped = false
+    const startedAt = upiPaymentToMonitor.startedAt
+
+    const poll = async () => {
+      if (stopped) return
+
+      if (Date.now() - startedAt >= 90_000) {
+        stopped = true
+        setUpiPaymentToMonitor(null)
+        setNotice('Payment is still being verified. You can leave this page; PayFlow will continue reconciliation in the background.')
+        await loadPayments()
+        return
+      }
+
+      try {
+        const updated = await getPayment(upiPaymentToMonitor.reference)
+        if (stopped) return
+
+        setPayments((current) => current.map((item) =>
+          item.paymentReference === updated.paymentReference ? updated : item
+        ))
+
+        if (updated.status === 'SUCCESS' || updated.status === 'FAILED') {
+          stopped = true
+          setUpiPaymentToMonitor(null)
+          setNotice(updated.status === 'SUCCESS'
+            ? 'UPI payment successful.'
+            : 'UPI payment failed.')
+          return
+        }
+      } catch (requestError) {
+        if (!stopped) setError(errorMessage(requestError))
+      }
+
+      if (!stopped && Date.now() - startedAt >= 90_000) {
+        stopped = true
+        setUpiPaymentToMonitor(null)
+        setNotice('Payment is still being verified. You can leave this page; PayFlow will continue reconciliation in the background.')
+        await loadPayments()
+      }
+    }
+
+    void poll()
+    const timer = window.setInterval(() => { void poll() }, 3000)
+
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [upiPaymentToMonitor, loadPayments])
 
   const openRazorpayCheckout = async (payment: Payment) => {
     if (!payment.razorpayKeyId || !payment.razorpayOrderId) {
@@ -117,19 +175,30 @@ function Payments() {
         razorpay_signature: string
       }) => {
         try {
-          await verifyRazorpayPayment(payment.paymentReference, {
+          const verified = await verifyRazorpayPayment(payment.paymentReference, {
             razorpayOrderId: response.razorpay_order_id,
             razorpayPaymentId: response.razorpay_payment_id,
             razorpaySignature: response.razorpay_signature,
           })
-          setNotice('Razorpay response received. Payment status has been updated.')
+          setPayments((current) => current.map((item) =>
+            item.paymentReference === verified.paymentReference ? verified : item
+          ))
+          if (verified.status === 'SUCCESS' || verified.status === 'FAILED') {
+            setNotice(verified.status === 'SUCCESS' ? 'UPI payment successful.' : 'UPI payment failed.')
+          } else {
+            setNotice('Payment is processing. We are checking the status for up to 90 seconds.')
+            setUpiPaymentToMonitor({ reference: payment.paymentReference, startedAt: Date.now() })
+          }
           await loadPayments()
         } catch (verificationError) {
           setError(errorMessage(verificationError))
         }
       },
       modal: {
-        ondismiss: () => setNotice('Checkout closed. You can refresh the payment status below.'),
+        ondismiss: () => {
+          setNotice('Checkout closed. We will keep checking the payment status for up to 90 seconds.')
+          setUpiPaymentToMonitor({ reference: payment.paymentReference, startedAt: Date.now() })
+        },
       },
     })
     checkout.open()
@@ -290,7 +359,7 @@ function Payments() {
                     </div>
                     <div className="min-w-0"><p className="truncate text-sm font-medium">{payment.description || payment.paymentMethod}</p><p className="mt-1 truncate text-[11px] text-slate-500">{payment.paymentReference}</p><p className="mt-1 text-xs text-slate-400">{payment.paymentMethod} · {formatDate(payment.createdAt)}</p></div>
                   </div>
-                  <div className="w-full min-w-0 text-left sm:w-auto sm:shrink-0 sm:text-right"><p className="text-sm font-semibold">{formatMoney(payment.amount, payment.currency)}</p><span className={`mt-1 inline-block max-w-full whitespace-normal break-words rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(payment.status)}`}>{payment.status.replaceAll('_', ' ')}</span>{payment.status === 'PROCESSING' && <button type="button" onClick={() => void refreshPayment(payment.paymentReference)} className="mt-2 block text-xs text-violet-300 hover:text-violet-200">Refresh status</button>}</div>
+                  <div className="w-full min-w-0 text-left sm:w-auto sm:shrink-0 sm:text-right"><p className="text-sm font-semibold">{formatMoney(payment.amount, payment.currency)}</p><span className={`mt-1 inline-block max-w-full whitespace-normal break-words rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(payment.status)}`}>{payment.status === 'REQUIRES_RECONCILIATION' ? 'STILL VERIFYING' : payment.status.replaceAll('_', ' ')}</span>{(payment.status === 'PROCESSING' || payment.status === 'REQUIRES_RECONCILIATION') && <button type="button" onClick={() => void refreshPayment(payment.paymentReference)} className="mt-2 block text-xs text-violet-300 hover:text-violet-200">Refresh status</button>}</div>
                 </div>
               ))}
             </div>
