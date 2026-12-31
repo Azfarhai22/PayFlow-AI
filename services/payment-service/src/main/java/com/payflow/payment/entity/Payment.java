@@ -218,6 +218,18 @@ public class Payment {
             return;
         }
 
+        if (this.status == PaymentStatus.REQUIRES_RECONCILIATION
+                && this.paymentMethod == PaymentMethod.UPI
+                && (nextStatus == PaymentStatus.SUCCESS
+                || nextStatus == PaymentStatus.FAILED)) {
+
+            this.status = nextStatus;
+            this.nextRecoveryAt = null;
+            this.recoveryLeaseOwner = null;
+            this.recoveryLeaseUntil = null;
+            return;
+        }
+
         throw new IllegalStateException(
                 "Invalid payment status transition: "
                         + this.status + " -> " + nextStatus
