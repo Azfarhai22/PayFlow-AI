@@ -67,6 +67,18 @@ class RazorpayWebhookTransactionServiceTest {
         verify(paymentService).updatePaymentStatus("PAY-123", PaymentStatus.SUCCESS);
     }
 
+    @Test void capturedWebhookCanResolveReconciliationPayment() {
+        payment.setStatus(PaymentStatus.REQUIRES_RECONCILIATION);
+        when(eventRepository.insertIfAbsent(EVENT, "payment.captured")).thenReturn(1);
+        paymentExists();
+
+        service.processVerifiedWebhook(EVENT, "payment.captured", ORDER, PAY,
+                attempt(PAY, "captured"), null);
+
+        verify(paymentService).saveProviderPaymentId("PAY-123", ORDER, PAY);
+        verify(paymentService).updatePaymentStatus("PAY-123", PaymentStatus.SUCCESS);
+    }
+
     @Test void allFailedAttemptsMarkPaymentFailed() {
         when(eventRepository.insertIfAbsent(EVENT, "payment.failed")).thenReturn(1);
         paymentExists();
