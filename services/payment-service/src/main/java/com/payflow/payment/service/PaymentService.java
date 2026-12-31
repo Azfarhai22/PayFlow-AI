@@ -182,7 +182,7 @@ public class PaymentService {
         boolean eligibleStatus = payment.getStatus() == PaymentStatus.PROCESSING
                 || (payment.getStatus() == PaymentStatus.REQUIRES_RECONCILIATION
                 && payment.getPaymentMethod() == PaymentMethod.UPI);
-        if (!eligibleStatus || payment.getPaymentMethod() != PaymentMethod.UPI) {
+        if (!eligibleStatus) {
             throw new IllegalStateException(
                     "Provider payment id can only be saved for a processing or reconciling UPI payment"
             );
