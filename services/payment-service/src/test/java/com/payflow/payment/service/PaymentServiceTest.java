@@ -4,6 +4,7 @@ package com.payflow.payment.service;
 import com.payflow.payment.dto.PaymentRequest;
 import com.payflow.payment.entity.Payment;
 import com.payflow.payment.entity.PaymentIdempotency;
+import com.payflow.payment.entity.PaymentMethod;
 import com.payflow.payment.entity.PaymentStatus;
 import com.payflow.payment.exception.IdempotencyConflictException;
 import com.payflow.payment.exception.PaymentNotFoundException;
@@ -514,6 +515,62 @@ class PaymentServiceTest {
         assertNull(payment.getNextRecoveryAt());
         assertNull(payment.getRecoveryLeaseOwner());
 
+        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void shouldContinueSchedulingUピRecoveryAfterSecondAttempt() {
+        payment.setPaymentMethod(PaymentMethod.UPI);
+        payment.setStatus(PaymentStatus.PROCESSING);
+        payment.setRecoveryLeaseOwner("worker-1");
+        payment.setRecoveryAttempts(1);
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().plusMinutes(1));
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        paymentService.rescheduleRecovery("PAY-123", "worker-1", "Provider status unknown");
+
+        assertEquals(2, payment.getRecoveryAttempts());
+        assertEquals(PaymentStatus.REQUIRES_RECONCILIATION, payment.getStatus());
+        assertNotNull(payment.getNextRecoveryAt());
+        assertNull(payment.getRecoveryLeaseOwner());
+        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void shouldRescheduleUピReconciliationAfterFurtherUnknownAttempt() {
+        payment.setPaymentMethod(PaymentMethod.UPI);
+        payment.setStatus(PaymentStatus.REQUIRES_RECONCILIATION);
+        payment.setRecoveryLeaseOwner("worker-1");
+        payment.setRecoveryAttempts(2);
+        payment.setRecoveryLeaseUntil(LocalDateTime.now().plusMinutes(1));
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+
+        paymentService.rescheduleRecovery("PAY-123", "worker-1", "Provider status unknown");
+
+        assertEquals(3, payment.getRecoveryAttempts());
+        assertEquals(PaymentStatus.REQUIRES_RECONCILIATION, payment.getStatus());
+        assertNotNull(payment.getNextRecoveryAt());
+        assertNull(payment.getRecoveryLeaseOwner());
+        verify(paymentRepository).save(payment);
+    }
+
+    @Test
+    void shouldAllowProviderPaymentIdForReconcilingUpiPayment() {
+        payment.setPaymentMethod(PaymentMethod.UPI);
+        payment.setStatus(PaymentStatus.REQUIRES_RECONCILIATION);
+        payment.setProviderReference("order_123");
+
+        when(paymentRepository.findWithOptimisticLockByPaymentReference("PAY-123"))
+                .thenReturn(Optional.of(payment));
+        when(paymentRepository.save(payment)).thenReturn(payment);
+
+        Payment result = paymentService.saveProviderPaymentId("PAY-123", "order_123", "pay_123");
+
+        assertEquals("pay_123", result.getProviderPaymentId());
         verify(paymentRepository).save(payment);
     }
 
