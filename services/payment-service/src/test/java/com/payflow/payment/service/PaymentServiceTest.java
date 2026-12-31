@@ -519,7 +519,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void shouldContinueSchedulingUピRecoveryAfterSecondAttempt() {
+    void shouldContinueSchedulingUpiRecoveryAfterSecondAttempt() {
         payment.setPaymentMethod(PaymentMethod.UPI);
         payment.setStatus(PaymentStatus.PROCESSING);
         payment.setRecoveryLeaseOwner("worker-1");
