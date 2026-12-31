@@ -474,6 +474,28 @@ class PaymentIdempotencyIntegrationTest {
         assertNull(updated.getRecoveryLeaseOwner());
     }
 
+    @Test
+    void shouldAllowOnlyUpiReconciliationPaymentToBeClaimedAgain() {
+        PaymentRequest request = new PaymentRequest(
+                new BigDecimal("500.00"), "INR", "UPI reconciliation test",
+                com.payflow.payment.entity.PaymentMethod.UPI
+        );
+        Payment created = paymentService.createPayment(1L, request, "upi-reconciliation-claim");
+        paymentService.updatePaymentStatus(created.getPaymentReference(), PaymentStatus.PROCESSING);
+        paymentService.updatePaymentStatus(created.getPaymentReference(), PaymentStatus.REQUIRES_RECONCILIATION);
+
+        Payment reconciling = paymentRepository.findByPaymentReference(created.getPaymentReference())
+                .orElseThrow();
+        reconciling.setNextRecoveryAt(LocalDateTime.now().minusSeconds(5));
+        paymentRepository.saveAndFlush(reconciling);
+
+        assertTrue(paymentService.claimPaymentForRecovery(created.getPaymentReference(), "upi-worker"));
+
+        Payment claimed = paymentRepository.findByPaymentReference(created.getPaymentReference()).orElseThrow();
+        assertEquals(PaymentStatus.REQUIRES_RECONCILIATION, claimed.getStatus());
+        assertEquals("upi-worker", claimed.getRecoveryLeaseOwner());
+    }
+
     private Payment createEligibleProcessingPayment(String idempotencyKey) {
         PaymentRequest request = new PaymentRequest(
                 new BigDecimal("500.00"),
