@@ -180,7 +180,7 @@ export default function TransactionHistory() {
                 </div>
                 <div className="w-full shrink-0 pl-[52px] text-left sm:w-auto sm:pl-0 sm:text-right">
                   <p className="text-sm font-semibold text-white">{formatMoney(item.amount, item.currency)}</p>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(item.status)}`}>{item.status.replaceAll('_', ' ')}</span>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass(item.status)}`}>{item.status === 'REQUIRES_RECONCILIATION' ? 'STILL VERIFYING' : item.status.replaceAll('_', ' ')}</span>
                 </div>
               </div>
             ))}
