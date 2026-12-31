@@ -202,7 +202,9 @@ public class Payment {
                 && nextStatus == PaymentStatus.PROCESSING) {
 
             this.status = nextStatus;
-            this.nextRecoveryAt = LocalDateTime.now().plusMinutes(2);
+            this.nextRecoveryAt = this.paymentMethod == PaymentMethod.UPI
+                    ? LocalDateTime.now().plusSeconds(5)
+                    : LocalDateTime.now().plusMinutes(2);
             return;
         }
 
