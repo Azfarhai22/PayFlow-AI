@@ -539,7 +539,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void shouldRescheduleUピReconciliationAfterFurtherUnknownAttempt() {
+    void shouldRescheduleUpiReconciliationAfterFurtherUnknownAttempt() {
         payment.setPaymentMethod(PaymentMethod.UPI);
         payment.setStatus(PaymentStatus.REQUIRES_RECONCILIATION);
         payment.setRecoveryLeaseOwner("worker-1");
