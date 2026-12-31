@@ -179,9 +179,12 @@ public class PaymentService {
                 .findWithOptimisticLockByPaymentReference(paymentReference)
                 .orElseThrow(() -> new PaymentNotFoundException("Payment not found"));
 
-        if (payment.getStatus() != PaymentStatus.PROCESSING) {
+        boolean eligibleStatus = payment.getStatus() == PaymentStatus.PROCESSING
+                || (payment.getStatus() == PaymentStatus.REQUIRES_RECONCILIATION
+                && payment.getPaymentMethod() == PaymentMethod.UPI);
+        if (!eligibleStatus) {
             throw new IllegalStateException(
-                    "Provider payment id can only be saved for a processing payment"
+                    "Provider payment id can only be saved for a processing or reconciling UPI payment"
             );
         }
 
@@ -308,10 +311,14 @@ public class PaymentService {
                 )
         );
 
-        if (attempts >= 2) {
+        if (attempts >= 2 && payment.getPaymentMethod() != PaymentMethod.UPI) {
             payment.transitionTo(PaymentStatus.REQUIRES_RECONCILIATION);
             paymentRepository.save(payment);
             return;
+        }
+
+        if (attempts >= 2 && payment.getStatus() == PaymentStatus.PROCESSING) {
+            payment.transitionTo(PaymentStatus.REQUIRES_RECONCILIATION);
         }
 
         long delaySeconds = Math.min(
@@ -330,7 +337,10 @@ public class PaymentService {
     }
 
     private void verifyRecoveryLease(Payment payment, String workerId) {
-        if (payment.getStatus() != PaymentStatus.PROCESSING
+        boolean recoverableStatus = payment.getStatus() == PaymentStatus.PROCESSING
+                || (payment.getStatus() == PaymentStatus.REQUIRES_RECONCILIATION
+                && payment.getPaymentMethod() == PaymentMethod.UPI);
+        if (!recoverableStatus
                 || !workerId.equals(payment.getRecoveryLeaseOwner())
                 || payment.getRecoveryLeaseUntil() == null
                 || !payment.getRecoveryLeaseUntil().isAfter(LocalDateTime.now())) {

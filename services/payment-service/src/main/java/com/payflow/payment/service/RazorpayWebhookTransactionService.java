@@ -45,7 +45,11 @@ public class RazorpayWebhookTransactionService {
         if (payment.getPaymentMethod() != PaymentMethod.UPI) {
             throw new IllegalArgumentException("Unsupported payment method");
         }
-        if (payment.getStatus() != PaymentStatus.PROCESSING) {
+        boolean acceptsProviderConfirmation =
+                payment.getStatus() == PaymentStatus.PROCESSING
+                || (payment.getStatus() == PaymentStatus.REQUIRES_RECONCILIATION
+                && payment.getPaymentMethod() == PaymentMethod.UPI);
+        if (!acceptsProviderConfirmation) {
             return;
         }
 

@@ -202,7 +202,9 @@ public class Payment {
                 && nextStatus == PaymentStatus.PROCESSING) {
 
             this.status = nextStatus;
-            this.nextRecoveryAt = LocalDateTime.now().plusMinutes(2);
+            this.nextRecoveryAt = this.paymentMethod == PaymentMethod.UPI
+                    ? LocalDateTime.now().plusSeconds(5)
+                    : LocalDateTime.now().plusMinutes(2);
             return;
         }
 
@@ -210,6 +212,18 @@ public class Payment {
                 && (nextStatus == PaymentStatus.SUCCESS
                 || nextStatus == PaymentStatus.FAILED
                 || nextStatus == PaymentStatus.REQUIRES_RECONCILIATION)) {
+
+            this.status = nextStatus;
+            this.nextRecoveryAt = null;
+            this.recoveryLeaseOwner = null;
+            this.recoveryLeaseUntil = null;
+            return;
+        }
+
+        if (this.status == PaymentStatus.REQUIRES_RECONCILIATION
+                && this.paymentMethod == PaymentMethod.UPI
+                && (nextStatus == PaymentStatus.SUCCESS
+                || nextStatus == PaymentStatus.FAILED)) {
 
             this.status = nextStatus;
             this.nextRecoveryAt = null;

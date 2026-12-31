@@ -33,7 +33,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query(value = """
             SELECT payment_reference
             FROM payments
-            WHERE status = 'PROCESSING'
+            WHERE (status = 'PROCESSING'
+                   OR (status = 'REQUIRES_RECONCILIATION' AND payment_method = 'UPI'))
               AND (next_recovery_at IS NULL OR next_recovery_at <= :now)
               AND (recovery_lease_until IS NULL OR recovery_lease_until < :now)
             ORDER BY next_recovery_at NULLS FIRST
@@ -50,7 +51,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
                 recovery_lease_until = :leaseUntil,
                 version = version + 1
             WHERE payment_reference = :paymentReference
-              AND status = 'PROCESSING'
+              AND (status = 'PROCESSING'
+                   OR (status = 'REQUIRES_RECONCILIATION' AND payment_method = 'UPI'))
               AND (next_recovery_at IS NULL OR next_recovery_at <= :now)
               AND (recovery_lease_until IS NULL OR recovery_lease_until < :now)
             """, nativeQuery = true)
